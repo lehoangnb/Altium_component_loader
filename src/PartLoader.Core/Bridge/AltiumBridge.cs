@@ -13,6 +13,10 @@ public sealed class AltiumBridge(string folder, string app)
 {
     const string ScriptName = "PartLoader.pas", ProjectName = "PartLoader.PrjScr";
     string JobPath => Path.Combine(folder, "place.txt");
+    string LibrariesPath => Path.Combine(folder, "libraries.txt");
+    /// <summary>The script's copy of that list, made when it has added them.</summary>
+    string AddedPath => Path.Combine(folder, "added.txt");
+    string asked = "";
     public string ProjectPath => Path.Combine(folder, ProjectName);
     public const string OpenProcedure = ScriptName + ">OpenPartLoader";
 
@@ -21,10 +25,18 @@ public sealed class AltiumBridge(string folder, string app)
     {
         if (!PartStore.IsUsablePath(folder) || !PartStore.IsUsablePath(app))
             throw new PartException("Hãy chuyển PartLoader sang thư mục có đường dẫn không dấu, ví dụ D:\\PartLoader. Altium không chạy được script ở:\n" + folder);
-        var text = Resource(ScriptName).Replace("@@APP@@", app).Replace("@@JOB@@", JobPath);
+        var text = Resource(ScriptName).Replace("@@APP@@", app).Replace("@@JOB@@", JobPath).Replace("@@LIBRARIES@@", LibrariesPath).Replace("@@ADDED@@", AddedPath);
         Directory.CreateDirectory(folder);
         WriteIfChanged(Path.Combine(folder, ScriptName), text, new UTF8Encoding(true)); // the mark makes Altium read it as UTF-8
         WriteIfChanged(ProjectPath, Resource(ProjectName), new UTF8Encoding(false));
+    }
+
+    /// <summary>Deletes what this class has written, and the folder if Altium has put nothing else in it.</summary>
+    public void DeleteScript()
+    {
+        if (!Directory.Exists(folder)) return;
+        foreach (var f in new[] { Path.Combine(folder, ScriptName), ProjectPath, JobPath, LibrariesPath, AddedPath }) File.Delete(f);
+        if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
     }
 
     static void WriteIfChanged(string file, string text, Encoding encoding)
@@ -48,21 +60,52 @@ public sealed class AltiumBridge(string folder, string app)
 
     public static string CommandLine(string project, string procedure) => $"-RScriptingSystem:RunScript(ProjectName=\"{project}\"|ProcName=\"{procedure}\")";
 
-    /// <summary>Hands the part to Altium, where the user clicks it into place.</summary>
-    public void Place(string symbol, string schLib)
+    /// <summary>Names the libraries that the script adds to Altium whenever it runs. Without the script there is nothing to do.</summary>
+    public void WriteLibraries(IEnumerable<string> files)
+    {
+        if (!File.Exists(Path.Combine(folder, ScriptName))) return;
+        WriteScript(); // an earlier version's script does not know the list
+        WriteIfChanged(LibrariesPath, Lines(files), Encoding.Default);
+    }
+
+    static string Lines(IEnumerable<string> files) => string.Concat(files.Select(f => f + "\r\n"));
+
+    /// <summary>Whether the script has added just these. Altium's own list shows it only after Altium was closed.</summary>
+    public bool HasAdded(IEnumerable<string> files) => File.Exists(AddedPath) && File.ReadAllText(AddedPath, Encoding.Default) == Lines(files);
+
+    /// <summary>Makes a running Altium add the libraries now. This brings Altium to the front, so it is done once and only when needed.</summary>
+    public void AddLibraries(IReadOnlyCollection<string> files)
+    {
+        var all = string.Join("|", files);
+        if (asked == all || HasAdded(files) || FindAltium() is not var (exe, _)) return;
+        asked = all;
+        WriteScript();
+        WriteLibraries(files);
+        Run(exe, "AddLibraries");
+    }
+
+    /// <summary>The program and main window of the running Altium, or null.</summary>
+    static (string Exe, IntPtr Window)? FindAltium() => WithProcesses<(string, IntPtr)?>(all =>
+    {
+        if (all.FirstOrDefault(x => x.MainWindowHandle != IntPtr.Zero) is not { } p) return null;
+        try { return (p.MainModule.FileName, p.MainWindowHandle); }
+        catch (Win32Exception e) { throw new PartException("Altium đang chạy bằng quyền quản trị. Hãy mở lại Altium theo cách thường.", e); }
+    });
+
+    void Run(string exe, string procedure) { using (Process.Start(new ProcessStartInfo(exe, CommandLine(ProjectPath, ScriptName + ">" + procedure)) { UseShellExecute = false })) { } }
+
+    /// <summary>Hands the part to Altium, where the user clicks it into place. The script adds the libraries on the way.</summary>
+    public void Place(string symbol, string schLib, IReadOnlyCollection<string> libraries)
     {
         if (symbol == "" || !File.Exists(schLib)) throw new PartException("Linh kiện này không có symbol để đặt vào schematic.");
-        var (exe, window) = WithProcesses(all =>
-        {
-            var p = all.FirstOrDefault(x => x.MainWindowHandle != IntPtr.Zero) ?? throw new PartException("Hãy mở Altium cùng một bản vẽ schematic rồi thử lại.");
-            try { return (p.MainModule.FileName, p.MainWindowHandle); }
-            catch (Win32Exception e) { throw new PartException("Altium đang chạy bằng quyền quản trị. Hãy mở lại Altium theo cách thường.", e); }
-        });
+        var (exe, window) = FindAltium() ?? throw new PartException("Hãy mở Altium cùng một bản vẽ schematic rồi thử lại.");
         WriteScript();
+        WriteLibraries(libraries);
+        asked = string.Join("|", libraries); // a second command would disturb the placing
         // Scripts read text files in the Windows code page, and so does this.
         File.WriteAllText(JobPath, symbol + "\r\n" + schLib + "\r\n", Encoding.Default);
         SetForegroundWindow(window);
-        using (Process.Start(new ProcessStartInfo(exe, CommandLine(ProjectPath, ScriptName + ">PlacePart")) { UseShellExecute = false })) { }
+        Run(exe, "PlacePart");
     }
 
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);

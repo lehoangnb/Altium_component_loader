@@ -13,6 +13,8 @@ public sealed class Settings
     public string LibraryFolder { get; set; } = "";
     public string DownloadsFolder { get; set; } = "";
     public bool AltiumStyle { get; set; } = true;
+    /// <summary>Whether the library goes into Altium's Installed Libraries by itself.</summary>
+    public bool AddToAltium { get; set; } = true;
     /// <summary>Empty to use the Windows proxy settings, else host:port.</summary>
     public string Proxy { get; set; } = "";
 

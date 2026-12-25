@@ -4,11 +4,15 @@ Lấy symbol, footprint và mô hình 3D từ **SamacSys (Component Search Engin
 
 ## Cài đặt
 
-1. Giải nén `PartLoader-<phiên bản>.zip` vào một thư mục có đường dẫn không dấu, ví dụ `D:\PartLoader`.
-2. Chạy `PartLoader.exe`, mở **Cài đặt**, nhập tài khoản SamacSys (nếu dùng nguồn này).
-3. Lưu việc đang làm, đóng Altium, rồi bấm **Thêm nút** trong Cài đặt. Từ lần mở Altium sau, nút **PartLoader** nằm cạnh menu Help và trong menu Tools.
+1. Lưu việc đang làm, đóng Altium, rồi chạy `PartLoader-Setup-<phiên bản>.exe`. Không cần quyền quản trị.
+2. Chọn nơi cài chương trình và **thư mục chứa thư viện linh kiện**. Cả hai phải có đường dẫn không dấu, ví dụ `D:\PartLoader`.
+3. Mở PartLoader, vào **Cài đặt**, nhập tài khoản SamacSys (nếu dùng nguồn này). Từ lần mở Altium sau, nút **PartLoader** nằm cạnh menu Help và trong menu Tools.
 
-Nếu chuyển thư mục PartLoader sang chỗ khác, hãy bấm **Thêm nút** lại. Để gỡ, bấm **Gỡ nút** rồi xóa thư mục.
+Nếu thư mục đã có thư viện, bộ cài giữ nguyên và PartLoader dùng tiếp thư viện đó. Khi chọn thư mục khác, thư viện cũ vẫn ở chỗ cũ, không được chuyển sang. Để cập nhật, chạy bộ cài mới; các ô đã điền sẵn lựa chọn lần trước.
+
+Để gỡ, dùng danh sách ứng dụng trong Settings của Windows. Thư viện và thiết lập được giữ lại.
+
+**Không dùng bộ cài**: giải nén `PartLoader-<phiên bản>.zip`, chạy `PartLoader.exe`, đóng Altium rồi bấm **Thêm nút** trong Cài đặt. Nếu chuyển thư mục sang chỗ khác, hãy bấm **Thêm nút** lại. Để gỡ, bấm **Gỡ nút** rồi xóa thư mục.
 
 Cần Windows 10 trở lên 64-bit (đã có sẵn .NET Framework 4.8). Trang SnapEDA trong app dùng WebView2, có sẵn trong Windows 11 và phần lớn máy Windows 10; nếu máy thiếu, PartLoader mở trình duyệt thường và tự nhận file từ thư mục Downloads.
 
@@ -40,9 +44,11 @@ SnapEDA chỉ cần đăng nhập một lần; PartLoader không đọc mật kh
 
 Mọi linh kiện nằm trong một cặp file ở thư mục thư viện (mặc định `Documents\PartLoader`):
 
-- `PartLoader.SchLib` và `PartLoader.PcbLib`: thư viện để dùng trong Altium. Có thể thêm vào **Installed Libraries** như thư viện thường.
+- `PartLoader.SchLib` và `PartLoader.PcbLib`: thư viện để dùng trong Altium. PartLoader tự thêm cả hai vào **Installed Libraries**.
 - `PartLoader.json`: hãng, mô tả và nguồn của từng linh kiện. Mất file này thì thư viện vẫn dùng được.
 - `.bak`: bản ngay trước lần thêm hoặc xóa gần nhất.
+
+Việc thêm vào **Installed Libraries** diễn ra khi cài đặt, khi mở PartLoader và khi thư viện có linh kiện đầu tiên, dù Altium đang mở hay đóng. Nếu bạn gỡ thư viện khỏi danh sách đó, PartLoader sẽ thêm lại; muốn tự quản lý thì bỏ chọn **Tự thêm thư viện linh kiện vào Installed Libraries của Altium** trong Cài đặt. Khi đổi thư mục thư viện hoặc gỡ PartLoader, thư viện cũ vẫn nằm trong danh sách vì bản vẽ cũ có thể còn dùng.
 
 PartLoader không đụng tới linh kiện nào ngoài linh kiện đang được thêm hay xóa, nên bạn có thể sửa thư viện trong Altium. Khi tải một mã đã có nhưng nội dung khác, PartLoader hỏi bạn dùng bản cũ hay thêm thành `<mã>_2`. Các linh kiện có footprint giống hệt nhau dùng chung một footprint.
 
@@ -67,7 +73,7 @@ Bản 1.0 lưu mỗi linh kiện một thư mục. Lần chạy đầu tiên, b�
 .\build.ps1
 ```
 
-Lệnh trên chạy kiểm thử rồi tạo `dist\PartLoader` và file zip. Cần .NET SDK 9.0.200 trở lên. Phiên bản khai báo ở một chỗ duy nhất: `Directory.Build.props`.
+Lệnh trên chạy kiểm thử rồi tạo `dist\PartLoader`, file zip và bộ cài `dist\PartLoader-Setup-<phiên bản>.exe`. Cần .NET SDK 9.0.200 trở lên. Phiên bản khai báo ở một chỗ duy nhất: `Directory.Build.props`.
 
 ```
 src/PartLoader.Core      toàn bộ xử lý, không có giao diện
@@ -75,8 +81,10 @@ src/PartLoader.Core      toàn bộ xử lý, không có giao diện
   Altium/                đọc và ghi SchLib, PcbLib, IntLib (không cần Altium)
   Sources/               SamacSys, EasyEDA, SnapEDA, file tải về, thư viện của loader cũ
   PartStore.cs           thư viện chung trên đĩa
+  Installation.cs        cài và gỡ chương trình
   Bridge/                nút trong menu Altium và lệnh đặt linh kiện
 src/PartLoader.App       giao diện WinForms
+src/PartLoader.Setup     bộ cài: một file exe chứa sẵn chương trình
 altium/                  script chạy trong Altium: mở app, đặt linh kiện
 tests/PartLoader.Tests   kiểm thử, không cần mạng hay Altium
 ```
@@ -93,5 +101,7 @@ Luồng dữ liệu: nguồn → `PartFiles` (SchLib + PcbLib) → `PartStore` �
 - **Altium vẽ khối hộp xám thay cho mô hình 3D**: thân linh kiện không tìm được mô hình của nó. `MODEL.CHECKSUM` trong thân là số không dấu, còn `CHECKSUM` trong danh sách mô hình là số có dấu. Đường bao và độ cao của thân lấy từ chính file STEP (`StepSize.cs`). Khi mở app, `PartStore.Repair` sửa các thân do bản 1.3.0 trở về trước ghi; thân đã được Altium lưu lại thì để nguyên.
 - **Script `altium/PartLoader.pas`**: giữ thật nhỏ. Lỗi không được bắt sẽ làm Altium dừng trong trình gỡ lỗi. `@@APP@@` và `@@JOB@@` được thay khi PartLoader ghi script ra.
 - **Menu**: Altium ghi đè `DXP.RCS` khi đóng, nên chỉ sửa được lúc Altium đã tắt. Bản cũ được giữ ở `DXP.RCS.PartLoader.bak`.
+- **Bộ cài** không được ghi, chuyển hay xóa file nào trong thư mục thư viện; `InstallationTests` kiểm tra điều này. Khi gỡ, chỉ xóa theo tên những file đã cài, vì thư viện có thể nằm cùng thư mục với chương trình. Thử bộ cài mà không đụng tới máy thật: `PartLoader-Setup-<phiên bản>.exe --data <thư mục tạm>`, rồi chọn thư mục cài trong thư mục tạm.
+- **Installed Libraries** (`AltiumLibraries.cs`): danh sách nằm trong registry, Altium đọc khi mở và ghi đè khi đóng, nên chỉ sửa được lúc Altium đã tắt. Khi Altium đang mở, thủ tục `AddLibraries` trong script thêm các file ghi ở `altium\libraries.txt` rồi chép danh sách sang `added.txt`. Gửi lệnh cho Altium làm cửa sổ Altium hiện lên trước, vì vậy PartLoader chỉ gửi khi `added.txt` chưa khớp.
 - Thử giao diện mà không đụng tới thiết lập thật: `PartLoader.exe --data <thư mục tạm>`.
 - Đặt linh kiện dùng cách gọi `X2.EXE -RScriptingSystem:RunScript(...)`: Altium đang mở sẽ nhận lệnh, không mở thêm bản mới.

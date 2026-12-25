@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="src/PartLoader.Core/PartLoader.Core.csproj" />
   <Project Path="src/PartLoader.App/PartLoader.App.csproj" />
+  <Project Path="src/PartLoader.Setup/PartLoader.Setup.csproj" />
   <Project Path="tests/PartLoader.Tests/PartLoader.Tests.csproj" />
 </Solution>

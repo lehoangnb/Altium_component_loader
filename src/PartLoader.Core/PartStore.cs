@@ -32,6 +32,8 @@ public sealed class PartStore(string root)
     public string Root { get; } = root;
     public string SchLibPath => Path.Combine(Root, FileName + ".SchLib");
     public string PcbLibPath => Path.Combine(Root, FileName + ".PcbLib");
+    /// <summary>The library files that exist.</summary>
+    public string[] Libraries => new[] { SchLibPath, PcbLibPath }.Where(File.Exists).ToArray();
     string IndexPath => Path.Combine(Root, FileName + ".json");
 
     /// <summary>Altium scripts and links are only reliable with plain paths.</summary>

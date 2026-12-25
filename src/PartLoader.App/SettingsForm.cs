@@ -12,6 +12,7 @@ sealed class SettingsForm : Form
     readonly AltiumBridge bridge;
     readonly TextBox email = new(), password = new() { UseSystemPasswordChar = true }, library = new(), downloads = new(), proxy = new();
     readonly CheckBox altiumStyle = new() { Text = "Vẽ symbol SamacSys theo kiểu Altium (khung vàng)", AutoSize = true };
+    readonly CheckBox addToAltium = new() { Text = "Tự thêm thư viện linh kiện vào Installed Libraries của Altium", AutoSize = true };
     readonly Label menuState = new() { AutoSize = true, Margin = new(3, 8, 3, 3) };
     readonly Button addMenu = Ui.Button('\uE710', "Thêm nút"), removeMenu = Ui.Button('\uE74D', "Gỡ nút");
     readonly TableLayoutPanel table = new() { Dock = DockStyle.Fill, ColumnCount = 3, Padding = new(12), AutoSize = true };
@@ -21,7 +22,7 @@ sealed class SettingsForm : Form
         (this.settings, this.bridge) = (settings, bridge);
         Text = "Cài đặt"; Font = Ui.Font; AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new(96, 96);
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = ShowInTaskbar = false; StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new(640, 540);
+        ClientSize = new(640, 570);
         table.ColumnStyles.Add(new(SizeType.AutoSize)); table.ColumnStyles.Add(new(SizeType.Percent, 100)); table.ColumnStyles.Add(new(SizeType.AutoSize));
 
         Heading("Tài khoản SamacSys (Component Search Engine)");
@@ -32,10 +33,11 @@ sealed class SettingsForm : Form
         Row("Thư viện linh kiện", library, Browse(library)); Row("Trình duyệt tải về", downloads, Browse(downloads));
         Heading("Mạng");
         Row("Proxy (máy:cổng)", proxy); Row("", new Label { Text = "Để trống nếu dùng thiết lập của Windows.", AutoSize = true, ForeColor = SystemColors.GrayText });
-        Heading("Nút PartLoader trong Altium");
+        Heading("Altium");
+        Row("", addToAltium);
         var menuButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new(0) };
         menuButtons.Controls.AddRange([addMenu, removeMenu]);
-        Row("", menuState, menuButtons);
+        Row("Nút PartLoader", menuState, menuButtons);
 
         var save = Ui.Button('\uE74E', "Lưu"); var cancel = Ui.Button('\uE711', "Hủy"); cancel.DialogResult = DialogResult.Cancel;
         var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new(8) };
@@ -43,7 +45,7 @@ sealed class SettingsForm : Form
         Controls.Add(table); Controls.Add(bottom);
         AcceptButton = save; CancelButton = cancel;
 
-        (email.Text, password.Text, library.Text, downloads.Text, proxy.Text, altiumStyle.Checked) = (settings.Email, settings.Password, settings.LibraryFolder, settings.DownloadsFolder, settings.Proxy, settings.AltiumStyle);
+        (email.Text, password.Text, library.Text, downloads.Text, proxy.Text, altiumStyle.Checked, addToAltium.Checked) = (settings.Email, settings.Password, settings.LibraryFolder, settings.DownloadsFolder, settings.Proxy, settings.AltiumStyle, settings.AddToAltium);
         register.Click += (_, _) => Ui.Open(SamacSysClient.RegisterPage);
         check.Click += async (_, _) => await Check(check);
         save.Click += (_, _) => Ui.Try(this, Save);
@@ -77,7 +79,7 @@ sealed class SettingsForm : Form
         if (!PartStore.IsUsablePath(library.Text.Trim())) throw new PartException("Thư mục thư viện phải là đường dẫn đầy đủ, không dấu và không có ký tự đặc biệt.");
         if (!Directory.Exists(downloads.Text.Trim())) throw new PartException("Không tìm thấy thư mục tải về.");
         new Settings { Proxy = proxy.Text }.CreateProxy();
-        (settings.Email, settings.Password, settings.LibraryFolder, settings.DownloadsFolder, settings.Proxy, settings.AltiumStyle) = (email.Text.Trim(), password.Text, library.Text.Trim(), downloads.Text.Trim(), proxy.Text.Trim(), altiumStyle.Checked);
+        (settings.Email, settings.Password, settings.LibraryFolder, settings.DownloadsFolder, settings.Proxy, settings.AltiumStyle, settings.AddToAltium) = (email.Text.Trim(), password.Text, library.Text.Trim(), downloads.Text.Trim(), proxy.Text.Trim(), altiumStyle.Checked, addToAltium.Checked);
         DialogResult = DialogResult.OK;
     }
 

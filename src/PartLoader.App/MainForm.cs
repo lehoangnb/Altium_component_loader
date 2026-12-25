@@ -141,9 +141,20 @@ sealed class MainForm : Form
     {
         if (busy) return;
         busy = true; UseWaitCursor = true; UpdateButtons();
-        try { await job(); }
+        try { await job(); LinkLibrary(); }
         catch (Exception e) when (Ui.IsExpected(e)) { Say(e.Message.Replace("\n", " ")); Ui.Warn(this, e.Message); }
         finally { busy = false; UseWaitCursor = false; UpdateButtons(); }
+    }
+
+    string[] LinkedLibraries => settings.AddToAltium && settingsFile == Settings.DefaultFile ? store.Libraries : [];
+
+    /// <summary>Has Altium list the library, once its files exist. Not when trying things out with "--data".</summary>
+    void LinkLibrary()
+    {
+        if (settingsFile != Settings.DefaultFile) return;
+        var files = LinkedLibraries;
+        bridge.WriteLibraries(files);
+        if (!AltiumLibraries.ForCurrentUser().Add(files)) bridge.AddLibraries(files);
     }
 
     void UpdateButtons()
@@ -306,7 +317,7 @@ sealed class MainForm : Form
         if (Selected is FoundPart found)
             // A part taken before is placed from the library, with whatever the user has changed in it.
             part = store.List().FirstOrDefault(p => p.Symbol != "" && p.Source == found.Source && p.Name == found.PartNumber && p.Manufacturer == found.Manufacturer) ?? await Download(found);
-        bridge.Place(part!.Symbol, store.SchLibPath);
+        bridge.Place(part!.Symbol, store.SchLibPath, LinkedLibraries);
         Say($"Bấm vào schematic để đặt {part.Name}. Phím Space xoay, Esc kết thúc.");
     }
 
@@ -444,6 +455,7 @@ sealed class MainForm : Form
         var (adopted, repaired) = (0, false);
         Ui.Try(this, () => { adopted = store.AdoptFolders(); FillStored(null); });
         Ui.Try(this, () => repaired = store.Repair());
+        Ui.Try(this, LinkLibrary);
         return (adopted > 0 ? $"Đã gộp {adopted} linh kiện đã lưu trước đây vào thư viện chung trong {store.Root}. Các thư mục cũ vẫn còn. " : "")
             + (repaired ? "Đã sửa mô hình 3D trong thư viện. Với linh kiện đã đặt lên PCB, hãy dùng Tools > Update From PCB Libraries." : "");
     }

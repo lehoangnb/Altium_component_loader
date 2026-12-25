@@ -44,9 +44,14 @@ public sealed class AltiumMenu(string altiumData, Func<bool> altiumRunning)
 
     public void Remove() => ChangeAll(Remove);
 
-    void ChangeAll(Func<string, string> change)
+    public void RequireClosed()
     {
         if (altiumRunning()) throw new PartException("Hãy lưu việc đang làm và đóng Altium trước. Khi đóng, Altium ghi đè file menu nên nút sẽ bị mất.");
+    }
+
+    void ChangeAll(Func<string, string> change)
+    {
+        RequireClosed();
         // Every file is worked out before the first is written.
         var changes = Files.Select(f =>
         {
