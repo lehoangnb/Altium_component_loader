@@ -7,8 +7,8 @@ using PartLoader.Core.Sources;
 namespace PartLoader.App;
 
 /// <summary>
-/// The main window: results of the SamacSys or EasyEDA search, the user's library and the SnapEDA site in one tab each,
-/// and a preview of the selected part. Rows carry their FoundPart or StoredPart in Tag.
+/// The main window: the search results and the user's library in one tab each, and a preview of the
+/// selected part. SnapEDA has no list of results; its site takes the place of the list. Rows carry their FoundPart or StoredPart in Tag.
 /// </summary>
 sealed class MainForm : Form
 {
@@ -20,10 +20,12 @@ sealed class MainForm : Form
     PartStore store;
     DownloadWatcher? watcher; // only used where the built-in browser is missing
     CancellationTokenSource? preview;
-    bool busy;
+    bool busy, showsSite;
 
     readonly TextBox query = new() { Dock = DockStyle.Fill, Margin = new(3, 5, 3, 3) };
-    readonly Button searchSamacSys = Ui.Button("Tìm trên SamacSys"), searchEasyEda = Ui.Button("Tìm trên EasyEDA"), searchSnapEda = Ui.Button("Tìm trên SnapEDA"), openFile = Ui.Button("Mở file tải về…"), options = Ui.Button("Cài đặt…");
+    /// <summary>Where to search, in the order of the cases in SearchChosen. Every start begins with SamacSys.</summary>
+    readonly ComboBox source = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Width = 110, Margin = new(3, 5, 3, 3), AccessibleName = "Nguồn tìm kiếm" };
+    readonly Button search = Ui.Button("Tìm"), openFile = Ui.Button("Mở file tải về…"), options = Ui.Button("Cài đặt…");
     readonly TabControl tabs = new() { Dock = DockStyle.Fill };
     readonly ListView results = List("Mã linh kiện", "Hãng", "Mô tả", "Có sẵn"), stored = List("Mã linh kiện", "Hãng", "Mô tả", "Nguồn");
     readonly DrawingView symbol = NewView(), footprint = NewView(), model = NewView();
@@ -49,16 +51,18 @@ sealed class MainForm : Form
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         ClientSize = new(1040, 640); MinimumSize = new(820, 520); StartPosition = FormStartPosition.CenterScreen; AllowDrop = true;
 
-        var top = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 6, Padding = new(8, 8, 8, 4) };
+        var top = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 5, Padding = new(8, 8, 8, 4) };
         top.ColumnStyles.Add(new(SizeType.Percent, 100));
-        top.Controls.AddRange([query, searchSamacSys, searchEasyEda, searchSnapEda, openFile, options]);
+        source.Items.AddRange(["SamacSys", "EasyEDA", "SnapEDA"]); source.SelectedIndex = 0;
+        top.Controls.AddRange([query, source, search, openFile, options]);
 
         var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new(0, 22, 4, 0) };
         foreach (var (v, share) in new[] { (symbol, 36), (footprint, 36), (model, 28) }) { right.RowStyles.Add(new(SizeType.Percent, share)); right.Controls.Add(v); }
-        tabs.TabPages.Add("Kết quả tìm kiếm"); tabs.TabPages.Add("Thư viện của tôi"); tabs.TabPages.Add("SnapEDA");
+        tabs.TabPages.Add("Kết quả tìm kiếm"); tabs.TabPages.Add("Thư viện của tôi");
         foreach (var page in new[] { EasyEdaClient.ChinesePage, EasyEdaClient.HomePage }) credit.Links.Add(credit.Text.IndexOf(page, StringComparison.Ordinal), page.Length, page);
         credit.LinkClicked += (_, e) => Ui.Try(this, () => Ui.Open((string)e.Link.LinkData));
-        tabs.TabPages[0].Controls.Add(results); tabs.TabPages[0].Controls.Add(credit); tabs.TabPages[1].Controls.Add(stored); tabs.TabPages[2].Controls.Add(snapEda);
+        tabs.TabPages[0].Controls.AddRange([results, credit, snapEda]); tabs.TabPages[1].Controls.Add(stored);
+        snapEda.Visible = false;
         middle.ColumnStyles.Add(new(SizeType.Percent, 68)); middle.ColumnStyles.Add(new(SizeType.Percent, 32));
         middle.Controls.Add(tabs); middle.Controls.Add(right);
 
@@ -68,10 +72,9 @@ sealed class MainForm : Form
         var bar = new StatusStrip(); bar.Items.Add(status);
         Controls.AddRange([middle, actions, top, bar]);
 
-        AcceptButton = searchSamacSys;
-        searchSamacSys.Click += async (_, _) => await Run(Search);
-        searchEasyEda.Click += async (_, _) => await Run(async () => { if (query.Text.Trim() is { Length: > 0 } text) await SearchEasyEda(text); });
-        searchSnapEda.Click += async (_, _) => await Run(() => SearchSnapEda());
+        AcceptButton = search;
+        search.Click += async (_, _) => await Run(SearchChosen);
+        source.DropDownClosed += (_, _) => query.Focus(); // so that Enter searches
         snapEda.Message += Say;
         snapEda.Downloaded += async file => await ImportDownload(file, true);
         openFile.Click += async (_, _) => { using var d = new OpenFileDialog { Filter = LibraryFile.DialogFilter, InitialDirectory = settings.DownloadsFolder }; if (d.ShowDialog(this) == DialogResult.OK) await Run(() => Import(d.FileName)); };
@@ -94,7 +97,7 @@ sealed class MainForm : Form
             var news = OpenLibrary();
             await ShowSelected();
             query.Focus();
-            Say(news != "" ? news : samacSys.HasAccount ? "Nhập mã linh kiện rồi bấm Enter." : "Nhập tài khoản SamacSys trong Cài đặt để tìm trên SamacSys. EasyEDA và SnapEDA không cần bước này.");
+            Say(news != "" ? news : samacSys.HasAccount ? "Nhập mã linh kiện rồi bấm Enter." : "Nhập tài khoản SamacSys trong Cài đặt, hoặc chọn nguồn EasyEDA hay SnapEDA, không cần bước này.");
         };
     }
 
@@ -125,7 +128,7 @@ sealed class MainForm : Form
     void Say(string text) => status.Text = text;
 
     /// <summary>The selected FoundPart or StoredPart of the visible tab.</summary>
-    object? Selected => (tabs.SelectedIndex switch { 0 => results, 1 => stored, _ => null })?.SelectedItems.Cast<ListViewItem>().FirstOrDefault()?.Tag;
+    object? Selected => (tabs.SelectedIndex == 1 ? stored : showsSite ? null : results)?.SelectedItems.Cast<ListViewItem>().FirstOrDefault()?.Tag;
 
     /// <summary>Runs one job at a time and shows its error, if any.</summary>
     async Task Run(Func<Task> job)
@@ -140,24 +143,42 @@ sealed class MainForm : Form
     void UpdateButtons()
     {
         var found = Selected as FoundPart; var part = Selected as StoredPart;
-        searchSamacSys.Enabled = searchEasyEda.Enabled = searchSnapEda.Enabled = openFile.Enabled = options.Enabled = !busy;
+        source.Enabled = search.Enabled = openFile.Enabled = options.Enabled = !busy;
         place.Enabled = !busy && (found is { HasModels: true } || part is { Symbol: not "" });
         save.Enabled = !busy && found is { HasModels: true };
         step.Enabled = !busy && found is { Has3D: true };
         view3D.Enabled = found is SamacSysPart { Has3D: true };
         page.Enabled = found is { Page: not "" };
         page.Text = found is SamacSysPart { HasModels: false } ? "Yêu cầu vẽ linh kiện" : "Trang linh kiện";
-        save.Visible = step.Visible = view3D.Visible = page.Visible = tabs.SelectedIndex == 0;
-        place.Visible = tabs.SelectedIndex != 2;
+        var site = showsSite && tabs.SelectedIndex == 0;
+        save.Visible = step.Visible = view3D.Visible = page.Visible = tabs.SelectedIndex == 0 && !site;
+        place.Visible = !site;
         folder.Visible = tabs.SelectedIndex == 1;
         // The site needs the room, and there is nothing to preview.
-        middle.ColumnStyles[1].Width = tabs.SelectedIndex == 2 ? 0 : 32;
+        middle.ColumnStyles[1].Width = site ? 0 : 32;
     }
 
-    async Task Search()
+    /// <summary>Shows the first tab, with either the SnapEDA site or the list of results in it.</summary>
+    void ShowFound(bool site)
+    {
+        showsSite = snapEda.Visible = site;
+        results.Visible = !site;
+        credit.Visible = !site && results.Items.Cast<ListViewItem>().Any(i => i.Tag is EasyEdaPart);
+        tabs.SelectedIndex = 0;
+        UpdateButtons();
+    }
+
+    async Task SearchChosen()
     {
         var text = query.Text.Trim();
-        if (text == "") return;
+        if (source.SelectedIndex == 2) await SearchSnapEda();
+        else if (text == "") return;
+        else if (source.SelectedIndex == 1) await SearchEasyEda(text);
+        else await SearchSamacSys(text);
+    }
+
+    async Task SearchSamacSys(string text)
+    {
         if (!samacSys.HasAccount) throw new PartException("Hãy nhập tài khoản SamacSys trong phần Cài đặt.");
         Say("Đang tìm " + text + "…");
         var parts = await samacSys.Search(text);
@@ -184,10 +205,9 @@ sealed class MainForm : Form
 
     void ShowResults(IReadOnlyList<FoundPart> parts)
     {
-        credit.Visible = parts.Any(p => p is EasyEdaPart);
         results.Items.Clear();
         results.Items.AddRange(parts.Select(p => new ListViewItem([p.PartNumber, p.Manufacturer, p.Description, !p.HasModels ? "chưa có" : p.Has3D ? "symbol, 3D" : "symbol"]) { Tag = p, ToolTipText = p.Description, ForeColor = p.HasModels ? SystemColors.WindowText : SystemColors.GrayText }).ToArray());
-        tabs.SelectedIndex = 0;
+        ShowFound(false);
         if (results.Items.Count > 0) { results.Items[0].Selected = true; results.Focus(); }
         UpdateButtons();
     }
@@ -196,7 +216,7 @@ sealed class MainForm : Form
     async Task SearchSnapEda(string reason = "")
     {
         var url = SnapEda.SearchPage(query.Text.Trim());
-        tabs.SelectedIndex = 2;
+        ShowFound(true);
         try
         {
             await snapEda.Open(url);
@@ -210,6 +230,7 @@ sealed class MainForm : Form
                 watcher = new DownloadWatcher(settings.DownloadsFolder);
                 watcher.Found += file => { try { BeginInvoke(new Action(async () => await ImportDownload(file, false))); } catch (InvalidOperationException) { } };
             }
+            ShowFound(false);
             Ui.Open(url);
             Say(reason + "Tải định dạng Altium từ SnapEDA trong trình duyệt. File tải về tự vào thư viện.");
         }

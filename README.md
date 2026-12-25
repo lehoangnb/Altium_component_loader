@@ -10,19 +10,19 @@ Lấy symbol, footprint và mô hình 3D từ **SamacSys (Component Search Engin
 
 Nếu chuyển thư mục PartLoader sang chỗ khác, hãy bấm **Thêm nút** lại. Để gỡ, bấm **Gỡ nút** rồi xóa thư mục.
 
-Cần Windows 10 trở lên 64-bit (đã có sẵn .NET Framework 4.8). Tab SnapEDA dùng WebView2, có sẵn trong Windows 11 và phần lớn máy Windows 10; nếu máy thiếu, PartLoader mở trình duyệt thường và tự nhận file từ thư mục Downloads.
+Cần Windows 10 trở lên 64-bit (đã có sẵn .NET Framework 4.8). Trang SnapEDA trong app dùng WebView2, có sẵn trong Windows 11 và phần lớn máy Windows 10; nếu máy thiếu, PartLoader mở trình duyệt thường và tự nhận file từ thư mục Downloads.
 
 ## Sử dụng
 
 | Việc | Cách làm |
 |---|---|
 | Lấy từ SamacSys | Nhập mã, Enter, chọn linh kiện, bấm **Đặt vào schematic** |
-| Lấy từ EasyEDA | Nhập mã hãng hoặc mã LCSC (`C7593`), bấm **Tìm trên EasyEDA**, chọn linh kiện, bấm **Đặt vào schematic**. Không cần tài khoản |
-| Lấy từ SnapEDA | Nhập mã, bấm **Tìm trên SnapEDA**, chọn linh kiện và bấm tải định dạng **Altium** ngay trong tab SnapEDA. PartLoader tự đưa vào thư viện và đặt vào schematic (bỏ chọn ở đầu tab nếu chỉ muốn lưu) |
+| Lấy từ EasyEDA | Nhập mã hãng hoặc mã LCSC (`C7593`), chọn nguồn **EasyEDA** bên cạnh ô tìm, Enter, chọn linh kiện, bấm **Đặt vào schematic**. Không cần tài khoản |
+| Lấy từ SnapEDA | Nhập mã, chọn nguồn **SnapEDA**, Enter, chọn linh kiện và bấm tải định dạng **Altium** ngay trong tab **Kết quả tìm kiếm**. PartLoader tự đưa vào thư viện và đặt vào schematic (bỏ chọn ở đầu trang nếu chỉ muốn lưu) |
 | Dùng file đã tải | **Mở file tải về…** hoặc kéo thả `.zip`, `.IntLib`, `.SchLib`, `.PcbLib`, `.epw` vào cửa sổ |
 | Đặt lại linh kiện cũ | Tab **Thư viện của tôi**, bấm đúp vào linh kiện |
 
-Khi SamacSys không có linh kiện hoặc chưa có symbol, PartLoader tự tìm đúng mã đó trên EasyEDA; EasyEDA cũng không có thì mở tab SnapEDA.
+Nguồn mặc định mỗi lần mở là SamacSys. Khi SamacSys không có linh kiện hoặc chưa có symbol, PartLoader tự tìm đúng mã đó trên EasyEDA; EasyEDA cũng không có thì mở trang SnapEDA.
 
 Khi đặt, linh kiện bám theo chuột: bấm để thả, Space để xoay, Esc để kết thúc.
 
@@ -74,7 +74,7 @@ Luồng dữ liệu: nguồn → `PartFiles` (SchLib + PcbLib) → `PartStore` �
 - **SamacSys thêm lệnh vẽ mới**: thanh trạng thái báo "Bỏ qua lệnh vẽ chưa hỗ trợ". Thêm một `case` trong `SamacSysDrawing.Run`.
 - **EasyEDA thêm hình mới**: thanh trạng thái báo "Bỏ qua hình chưa hỗ trợ". Thêm một `case` trong `EasyEdaDrawing`. Đơn vị là 10 mil, trục Y hướng xuống. Vị trí 3D tính từ đường bao vẽ trên footprint và lưới OBJ, vì EasyEDA không cho biết gốc của mô hình. Định dạng này không có tài liệu chính thức; cách gọi máy chủ được tham khảo từ [EasyEDALoader](https://github.com/expired6978/EasyEDALoader) (GPL-3.0), không dùng lại mã nguồn của họ.
 - **Gộp thư viện** (`SchLib.Merge`, `PcbLib.Merge`): chép nguyên phần lưu của từng linh kiện, chỉ sửa danh sách ở đầu file, tên và liên kết. Không đọc ra rồi vẽ lại, vì sẽ mất những gì người dùng đã thêm trong Altium.
-- **Tab SnapEDA** (`SnapEdaView.cs`): chỉ là trình duyệt và chỗ nhận file. Không thêm code tự bấm hay đọc trang; muốn tự động hoàn toàn thì phải xin API chính thức tại <https://www.snapeda.com/get-api/>.
+- **Trang SnapEDA** (`SnapEdaView.cs`): chỉ là trình duyệt và chỗ nhận file. Không thêm code tự bấm hay đọc trang; muốn tự động hoàn toàn thì phải xin API chính thức tại <https://www.snapeda.com/get-api/>.
 - **Altium đọc footprint báo lỗi**: Altium từ chối cả footprint nếu một byte lệch chỗ. Các khối mặc định trong `PcbLib.cs` lấy từ file do Altium 26 lưu; so sánh lại với file mới khi cần.
 - **Altium vẽ khối hộp xám thay cho mô hình 3D**: thân linh kiện không tìm được mô hình của nó. `MODEL.CHECKSUM` trong thân là số không dấu, còn `CHECKSUM` trong danh sách mô hình là số có dấu. Đường bao và độ cao của thân lấy từ chính file STEP (`StepSize.cs`). Khi mở app, `PartStore.Repair` sửa các thân do bản 1.3.0 trở về trước ghi; thân đã được Altium lưu lại thì để nguyên.
 - **Script `altium/PartLoader.pas`**: giữ thật nhỏ. Lỗi không được bắt sẽ làm Altium dừng trong trình gỡ lỗi. `@@APP@@` và `@@JOB@@` được thay khi PartLoader ghi script ra.
