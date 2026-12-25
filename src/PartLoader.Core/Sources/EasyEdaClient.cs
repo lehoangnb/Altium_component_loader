@@ -45,13 +45,13 @@ public sealed class EasyEdaClient : IDisposable
         try
         {
             using var reply = await http.SendAsync(request, cancel).ConfigureAwait(false);
-            if (reply.StatusCode is HttpStatusCode.Forbidden or (HttpStatusCode)429) throw new PartException("EasyEDA tạm ngừng trả lời vì nhận nhiều yêu cầu liên tiếp. Hãy đợi vài phút rồi thử lại.");
+            if (reply.StatusCode is HttpStatusCode.Forbidden or (HttpStatusCode)429) throw new PartException(T("EasyEDA has stopped answering for now because of many requests in a row. Wait a few minutes, then try again.", "EasyEDA tạm ngừng trả lời vì nhận nhiều yêu cầu liên tiếp. Hãy đợi vài phút rồi thử lại."));
             if (reply.StatusCode == HttpStatusCode.NotFound) return null;
-            if (!reply.IsSuccessStatusCode) throw new PartException($"Máy chủ EasyEDA báo lỗi {(int)reply.StatusCode}.");
+            if (!reply.IsSuccessStatusCode) throw new PartException(T($"The EasyEDA server reported error {(int)reply.StatusCode}.", $"Máy chủ EasyEDA báo lỗi {(int)reply.StatusCode}."));
             return await reply.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
         }
-        catch (HttpRequestException e) { throw new PartException("Không kết nối được tới EasyEDA. Hãy kiểm tra mạng hoặc proxy.", e); }
-        catch (OperationCanceledException e) when (!cancel.IsCancellationRequested) { throw new PartException("EasyEDA không trả lời kịp. Hãy thử lại.", e); }
+        catch (HttpRequestException e) { throw new PartException(T("Could not connect to EasyEDA. Check the network or the proxy.", "Không kết nối được tới EasyEDA. Hãy kiểm tra mạng hoặc proxy."), e); }
+        catch (OperationCanceledException e) when (!cancel.IsCancellationRequested) { throw new PartException(T("EasyEDA did not answer in time. Try again.", "EasyEDA không trả lời kịp. Hãy thử lại."), e); }
     }
 
     /// <summary>Finds parts by manufacturer's number, LCSC number or words.</summary>
@@ -61,7 +61,7 @@ public sealed class EasyEdaClient : IDisposable
     public static List<EasyEdaPart> ParseSearch(string json)
     {
         var result = new List<EasyEdaPart>();
-        foreach (var p in Json.Parse(json, "Không hiểu kết quả tìm kiếm của EasyEDA.").List("result", "productList"))
+        foreach (var p in Json.Parse(json, T("The search results from EasyEDA could not be understood.", "Không hiểu kết quả tìm kiếm của EasyEDA.")).List("result", "productList"))
         {
             var id = p.Text("number");
             if (!IsNumber(id)) continue;
@@ -89,21 +89,21 @@ public sealed class EasyEdaClient : IDisposable
     /// <summary>Symbol and footprint, without the content of the 3D model. Each is fetched once.</summary>
     public async Task<EasyEdaDrawing> Drawing(EasyEdaPart part, CancellationToken cancel = default)
     {
-        if (!IsNumber(part.Id)) throw new PartException("Mã LCSC không hợp lệ: " + part.Id);
+        if (!IsNumber(part.Id)) throw new PartException(T("Invalid LCSC number: ", "Mã LCSC không hợp lệ: ") + part.Id);
         lock (drawings) if (drawings.TryGetValue(part.Id, out var known)) return known;
         var data = await Send(HttpMethod.Get, $"https://easyeda.com/api/products/{part.Id}/components?version=6.4.19.5", cancel).ConfigureAwait(false);
         var drawing = EasyEdaDrawing.Parse(Encoding.UTF8.GetString(data ?? Encoding.ASCII.GetBytes("{}")));
         lock (drawings) return drawings[part.Id] = drawing;
     }
 
-    static string ModelUrl(string folder, string id) => Regex.IsMatch(id, "^[0-9A-Za-z]{1,64}$") ? $"https://modules.easyeda.com/{folder}/{id}" : throw new PartException("Mã mô hình 3D không hợp lệ.");
+    static string ModelUrl(string folder, string id) => Regex.IsMatch(id, "^[0-9A-Za-z]{1,64}$") ? $"https://modules.easyeda.com/{folder}/{id}" : throw new PartException(T("Invalid 3D model number.", "Mã mô hình 3D không hợp lệ."));
 
     public async Task<byte[]> DownloadStep(EasyEdaPart part, CancellationToken cancel = default)
     {
         var id = (await Drawing(part, cancel).ConfigureAwait(false)).ModelId;
-        if (id == "") throw new PartException("Linh kiện này không có mô hình 3D.");
-        var step = await Send(HttpMethod.Get, ModelUrl("qAxj6KHrDKw4blvCG8QJPs7Y", id), cancel).ConfigureAwait(false) ?? throw new PartException("EasyEDA không có mô hình 3D dạng STEP cho linh kiện này.");
-        return Encoding.ASCII.GetString(step, 0, Math.Min(step.Length, 200)).Contains("ISO-10303") ? step : throw new PartException("Mô hình 3D tải về không đúng định dạng STEP. Hãy thử lại.");
+        if (id == "") throw new PartException(T("This part has no 3D model.", "Linh kiện này không có mô hình 3D."));
+        var step = await Send(HttpMethod.Get, ModelUrl("qAxj6KHrDKw4blvCG8QJPs7Y", id), cancel).ConfigureAwait(false) ?? throw new PartException(T("EasyEDA has no STEP 3D model for this part.", "EasyEDA không có mô hình 3D dạng STEP cho linh kiện này."));
+        return Encoding.ASCII.GetString(step, 0, Math.Min(step.Length, 200)).Contains("ISO-10303") ? step : throw new PartException(T("The downloaded 3D model is not in STEP format. Try again.", "Mô hình 3D tải về không đúng định dạng STEP. Hãy thử lại."));
     }
 
     public async Task<PartFiles> Download(EasyEdaPart part, CancellationToken cancel = default)
@@ -120,7 +120,7 @@ public sealed class EasyEdaClient : IDisposable
                     drawing.SetModel(model, Encoding.ASCII.GetString(await Send(HttpMethod.Get, ModelUrl("3dmodel", id), cancel).ConfigureAwait(false) ?? []));
                     warnings = drawing.Warnings.ToList();
                 }
-                catch (Exception e) when (e is PartException or FormatException) { warnings.Add("Không lấy được mô hình 3D" + (e is PartException ? ": " + e.Message : ".")); }
+                catch (Exception e) when (e is PartException or FormatException) { warnings.Add(T("Could not get the 3D model", "Không lấy được mô hình 3D") + (e is PartException ? ": " + e.Message : ".")); }
             step = footprint.Model?.Step;
         }
 
@@ -144,7 +144,7 @@ public sealed class EasyEdaClient : IDisposable
 
     /// <summary>A photo of the part.</summary>
     public async Task<byte[]> Photo(EasyEdaPart part, CancellationToken cancel = default) =>
-        part.Image != "" && await Send(HttpMethod.Get, part.Image, cancel).ConfigureAwait(false) is { } image ? image : throw new PartException("Không có ảnh.");
+        part.Image != "" && await Send(HttpMethod.Get, part.Image, cancel).ConfigureAwait(false) is { } image ? image : throw new PartException(T("No picture.", "Không có ảnh."));
 
     public void Dispose() => http.Dispose();
 }

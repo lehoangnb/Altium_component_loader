@@ -1,21 +1,24 @@
 # PartLoader
 
-Lấy symbol, footprint và mô hình 3D từ **SamacSys (Component Search Engine)**, **EasyEDA (LCSC)** và **SnapEDA**, rồi đặt thẳng vào schematic của Altium Designer.
+**English** · [Tiếng Việt](README.vi.md)
 
-- Tìm trên ba nguồn trong một cửa sổ. SamacSys và EasyEDA: xem trước rồi đặt bằng một nút; SnapEDA: tải ngay trong app, PartLoader tự đặt.
-- Gom mọi linh kiện vào một cặp `SchLib` + `PcbLib` và tự thêm vào **Installed Libraries**.
-- Nhận file tải về (`.zip`, `.IntLib`, `.SchLib`, `.PcbLib`, `.epw`) và nhập thư viện của loader cũ.
-- Mở từ nút **PartLoader** ngay trong Altium.
+Gets symbols, footprints and 3D models from **SamacSys (Component Search Engine)**, **EasyEDA (LCSC)** and **SnapEDA**, and places them straight into an Altium Designer schematic.
 
-**Mục lục**: [Lấy bộ cài](#lấy-bộ-cài) · [Cài đặt](#cài-đặt) · [Sử dụng](#sử-dụng) · [Thiết lập và tài khoản](#thiết-lập-và-tài-khoản) · [Dành cho người bảo trì](#dành-cho-người-bảo-trì)
+- Search three sources in one window. SamacSys and EasyEDA: preview, then place with one button. SnapEDA: download inside the app, and PartLoader places the part.
+- Keeps all parts in one pair of `SchLib` + `PcbLib` files and adds them to **Installed Libraries** by itself.
+- Takes downloaded files (`.zip`, `.IntLib`, `.SchLib`, `.PcbLib`, `.epw`) and imports the libraries of older loaders.
+- Opens from the **PartLoader** button inside Altium.
+- In English (default) and Vietnamese.
 
-## Lấy bộ cài
+**Contents**: [Get the installer](#get-the-installer) · [Installation](#installation) · [Usage](#usage) · [Settings and account](#settings-and-account) · [For maintainers](#for-maintainers)
 
-Tải `PartLoader-Setup-<phiên bản>.exe` ở trang [Releases](https://github.com/lehoangnb/Altium_component_loader/releases/latest). Bản `.zip` ở cùng trang dành cho người không muốn dùng bộ cài.
+## Get the installer
 
-Bộ cài chưa có chữ ký số, nên Windows SmartScreen có thể cảnh báo khi chạy. Chỉ chạy file tải từ trang trên.
+Download `PartLoader-Setup-<version>.exe` from the [Releases](https://github.com/lehoangnb/Altium_component_loader/releases/latest) page. The `.zip` on the same page is for those who do not want an installer.
 
-**Tự tạo bộ cài** từ mã nguồn: cần Windows, Git và .NET SDK 9.0.200 trở lên; chạy trong PowerShell:
+The installer is not digitally signed yet, so Windows SmartScreen may show a warning. Only run a file downloaded from the page above.
+
+**To build the installer yourself** from the source, you need Windows, Git and .NET SDK 9.0.200 or later. In PowerShell:
 
 ```powershell
 git clone https://github.com/lehoangnb/Altium_component_loader.git
@@ -23,114 +26,118 @@ cd Altium_component_loader
 .\build.ps1
 ```
 
-Bộ cài `PartLoader-Setup-<phiên bản>.exe` và bản `.zip` nằm trong thư mục `dist`.
+The installer `PartLoader-Setup-<version>.exe` and the `.zip` are then in the `dist` folder.
 
-## Cài đặt
+## Installation
 
-1. Lưu việc đang làm, đóng Altium, rồi chạy `PartLoader-Setup-<phiên bản>.exe`. Không cần quyền quản trị.
-2. Chọn nơi cài chương trình và **thư mục chứa thư viện linh kiện**. Cả hai phải có đường dẫn không dấu, ví dụ `D:\PartLoader`.
-3. Mở PartLoader, vào **Cài đặt**, nhập tài khoản SamacSys (nếu dùng nguồn này). Từ lần mở Altium sau, nút **PartLoader** nằm cạnh menu Help và trong menu Tools.
+1. Save your work, close Altium, then run `PartLoader-Setup-<version>.exe`. Administrator rights are not needed.
+2. Choose the language, where to install the program, and the **folder for the part library**. Both paths must have no accented letters, for example `D:\PartLoader`.
+3. Open PartLoader, go to **Settings…** and enter your SamacSys account (if you use that source). From the next start of Altium, the **PartLoader** button is next to the Help menu and in the Tools menu.
 
-Nếu thư mục đã có thư viện, bộ cài giữ nguyên và PartLoader dùng tiếp thư viện đó. Nếu chưa có, bộ cài tạo một thư viện trống để Altium thấy ngay từ lần mở sau. Khi chọn thư mục khác, thư viện cũ vẫn ở chỗ cũ, không được chuyển sang. Để cập nhật, chạy bộ cài mới; các ô đã điền sẵn lựa chọn lần trước.
+If the folder already has a library, the installer leaves it as it is and PartLoader goes on using it. If not, the installer creates an empty one, so that Altium lists it from its next start. When you choose another folder, the old library stays where it was and is not moved. To update, run the new installer; your previous choices are filled in. Versions up to 1.5.1 were only in Vietnamese, so after updating from one of them PartLoader is in English until you choose Vietnamese.
 
-Để gỡ, dùng danh sách ứng dụng trong Settings của Windows. Thư viện và thiết lập được giữ lại.
+To uninstall, use the list of apps in Windows Settings. The library and the settings are kept.
 
-**Không dùng bộ cài**: giải nén `PartLoader-<phiên bản>.zip`, chạy `PartLoader.exe`, đóng Altium rồi bấm **Thêm nút** trong Cài đặt. Nếu chuyển thư mục sang chỗ khác, hãy bấm **Thêm nút** lại. Để gỡ, bấm **Gỡ nút** rồi xóa thư mục.
+**Without the installer**: unpack `PartLoader-<version>.zip`, run `PartLoader.exe`, close Altium, then press **Add button** in Settings. If you move the folder, press **Add button** again. To uninstall, press **Remove button**, then delete the folder.
 
-Cần Windows 10 trở lên 64-bit (đã có sẵn .NET Framework 4.8). Trang SnapEDA trong app dùng WebView2, có sẵn trong Windows 11 và phần lớn máy Windows 10; nếu máy thiếu, PartLoader mở trình duyệt thường và tự nhận file từ thư mục Downloads.
+Requires 64-bit Windows 10 or later (.NET Framework 4.8 is included). The SnapEDA page in the app uses WebView2, which Windows 11 and most Windows 10 computers have. Without it, PartLoader opens your usual browser and picks up the files from the Downloads folder.
 
-## Sử dụng
+## Usage
 
-| Việc | Cách làm |
+| Task | How |
 |---|---|
-| Lấy từ SamacSys | Nhập mã, Enter, chọn linh kiện, bấm **Đặt vào schematic** |
-| Lấy từ EasyEDA | Nhập mã hãng hoặc mã LCSC (`C7593`), chọn nguồn **EasyEDA** bên cạnh ô tìm, Enter, chọn linh kiện, bấm **Đặt vào schematic**. Không cần tài khoản |
-| Lấy từ SnapEDA | Nhập mã, chọn nguồn **SnapEDA**, Enter, chọn linh kiện và bấm tải định dạng **Altium** ngay trong tab **Kết quả tìm kiếm**. PartLoader tự đưa vào thư viện và đặt vào schematic (bỏ chọn ở đầu trang nếu chỉ muốn lưu) |
-| Dùng file đã tải | **Mở file tải về…** hoặc kéo thả `.zip`, `.IntLib`, `.SchLib`, `.PcbLib`, `.epw` vào cửa sổ |
-| Đặt lại linh kiện cũ | Tab **Thư viện của tôi**, bấm đúp vào linh kiện |
-| Xóa linh kiện | Tab **Thư viện của tôi**, chọn một hoặc nhiều dòng (Ctrl, Shift, Ctrl+A), bấm **Xóa…** hoặc phím Delete |
-| Nhập từ loader cũ | Tab **Thư viện của tôi**, bấm **Nhập thư viện cũ…**, đánh dấu linh kiện cần lấy, bấm **Nhập** |
+| Get a part from SamacSys | Type the part number, press Enter, select the part, press **Place in schematic** |
+| Get a part from EasyEDA | Type the manufacturer's part number or the LCSC number (`C7593`), choose **EasyEDA** next to the search box, press Enter, select the part, press **Place in schematic**. No account needed |
+| Get a part from SnapEDA | Type the part number, choose **SnapEDA**, press Enter, choose the part and download the **Altium** format right in the **Search results** tab. PartLoader puts it in the library and places it in the schematic (clear the box at the top of the page to only save it) |
+| Use a downloaded file | **Open downloaded file…**, or drag a `.zip`, `.IntLib`, `.SchLib`, `.PcbLib` or `.epw` file into the window |
+| Place a part again | **My library** tab, double-click the part |
+| Delete parts | **My library** tab, select one or more rows (Ctrl, Shift, Ctrl+A), press **Delete…** or the Delete key |
+| Import from an older loader | **My library** tab, press **Import old library…**, tick the parts you want, press **Import** |
 
-Nguồn mặc định mỗi lần mở là SamacSys. Khi SamacSys không có linh kiện hoặc chưa có symbol, PartLoader tự tìm đúng mã đó trên EasyEDA; EasyEDA cũng không có thì mở trang SnapEDA.
+Every start begins with SamacSys as the source. When SamacSys does not have the part, or has no symbol for it yet, PartLoader looks for that exact part number on EasyEDA; if EasyEDA does not have it either, it opens the SnapEDA page.
 
-Khi đặt, linh kiện bám theo chuột: bấm để thả, Space để xoay, Esc để kết thúc.
+While placing, the part follows the mouse: click to drop it, Space to rotate, Esc to finish.
 
-SnapEDA chỉ cần đăng nhập một lần; PartLoader không đọc mật khẩu này. Điều khoản của SnapEDA (mục 5.1 j) cấm phần mềm tự tìm và tự tải khi chưa được họ cho phép, vì vậy bước chọn linh kiện và bấm tải là của bạn.
+SnapEDA needs you to sign in only once; PartLoader does not read that password. SnapEDA's terms (section 5.1 j) forbid software to search and download by itself without their permission, so choosing the part and pressing download is up to you.
 
-### Linh kiện từ EasyEDA
+### Parts from EasyEDA
 
-- **Bản quyền**: symbol, footprint và mô hình 3D lấy từ **JLCEDA/EasyEDA Official Library** (<https://lceda.cn/>, <https://easyeda.com>), bản quyền thuộc JLCEDA/EasyEDA. Thông báo đi kèm dữ liệu chỉ nêu rõ quyền dùng trong thiết kế thương mại *khi dùng trong JLCEDA/EasyEDA*. Hãy hỏi họ trước khi dùng cho sản phẩm thương mại thiết kế bằng Altium. Nguồn và nguyên văn thông báo nằm trong tham số `Library Source` và `Library License` của symbol; đừng xóa.
-- **Giới hạn**: máy chủ tạm từ chối vài phút khi nhận khoảng chục yêu cầu liên tiếp. PartLoader chỉ tải linh kiện đang chọn và không tự thử lại. Điều khoản của EasyEDA cấm tải tự động hàng loạt.
-- **Kiểm tra lại sau khi lấy**: PartLoader vẽ lại linh kiện từ dữ liệu của EasyEDA và báo ở thanh trạng thái khi có phần phải thay thế, như pad hình lạ hay linh kiện nhiều phần. Lớp kem hàn theo luật của Altium, cộng thêm các vùng kem hàn vẽ riêng trong EasyEDA.
+- **Copyright**: symbols, footprints and 3D models come from the **JLCEDA/EasyEDA Official Library** (<https://lceda.cn/>, <https://easyeda.com>), copyright JLCEDA/EasyEDA. The notice that comes with the data only clears use in commercial designs *when used in JLCEDA/EasyEDA*. Ask them before using it for a commercial product designed in Altium. The source and the full notice are in the symbol's `Library Source` and `Library License` parameters; do not delete them.
+- **Limits**: the server refuses requests for a few minutes after about ten in a row. PartLoader only downloads the selected part and does not retry by itself. EasyEDA's terms forbid automated bulk downloads.
+- **Check the result**: PartLoader redraws the part from EasyEDA's data and says in the status bar when something had to be replaced, such as pads with unusual shapes or parts with several units. Solder paste follows Altium's rules, plus any paste areas drawn separately in EasyEDA.
 
-### Thư viện chung
+### The shared library
 
-Mọi linh kiện nằm trong một cặp file ở thư mục thư viện (mặc định `Documents\PartLoader`):
+All parts are in one pair of files in the library folder (`Documents\PartLoader` by default):
 
-- `PartLoader.SchLib` và `PartLoader.PcbLib`: thư viện để dùng trong Altium. PartLoader tự thêm cả hai vào **Installed Libraries**.
-- `PartLoader.json`: hãng, mô tả và nguồn của từng linh kiện. Mất file này thì thư viện vẫn dùng được.
-- `.bak`: bản ngay trước lần thêm hoặc xóa gần nhất.
+- `PartLoader.SchLib` and `PartLoader.PcbLib`: the library to use in Altium. PartLoader adds both to **Installed Libraries**.
+- `PartLoader.json`: manufacturer, description and source of each part. The library still works without this file.
+- `.bak`: the copy from just before the last addition or deletion.
 
-Việc thêm vào **Installed Libraries** diễn ra khi cài đặt và khi mở PartLoader, dù Altium đang mở hay đóng. File thư viện nào chưa có thì PartLoader tạo sẵn file trống, nên thư viện hiện trong Altium cả khi chưa có linh kiện. Nếu bạn gỡ thư viện khỏi danh sách đó, PartLoader sẽ thêm lại; muốn tự quản lý thì bỏ chọn **Tự thêm thư viện linh kiện vào Installed Libraries của Altium** trong Cài đặt. Khi đổi thư mục thư viện hoặc gỡ PartLoader, thư viện cũ vẫn nằm trong danh sách vì bản vẽ cũ có thể còn dùng.
+The library is added to **Installed Libraries** during installation and whenever PartLoader opens, whether Altium is open or closed. PartLoader creates any missing library file as an empty one, so the library shows in Altium even before it has parts. If you remove the library from that list, PartLoader adds it again; to manage the list yourself, clear **Add the part library to Altium's Installed Libraries automatically** in Settings. After you change the library folder or uninstall PartLoader, the old library stays in the list, because old drawings may still use it.
 
-PartLoader không đụng tới linh kiện nào ngoài linh kiện đang được thêm hay xóa, nên bạn có thể sửa thư viện trong Altium. Khi tải một mã đã có nhưng nội dung khác, PartLoader hỏi bạn dùng bản cũ hay thêm thành `<mã>_2`. Các linh kiện có footprint giống hệt nhau dùng chung một footprint.
+PartLoader touches no parts other than those being added or deleted, so you can edit the library in Altium. When you download a part number that you already have but the content differs, PartLoader asks whether to use the existing one or add the new one as `<part number>_2`. Parts with identical footprints share one footprint.
 
-Nếu đang sửa thư viện trong Altium, hãy **lưu trước khi thêm hoặc xóa linh kiện**. Altium tự nạp lại thư viện khi file thay đổi; nếu lưu đè bản đang sửa dở sau đó, linh kiện vừa thêm sẽ mất và linh kiện vừa xóa sẽ trở lại.
+If you are editing the library in Altium, **save it before adding or deleting parts**. Altium reloads the library when the file changes; if you then save your unfinished copy over it, newly added parts are lost and deleted parts come back.
 
-**Xóa** bỏ symbol, cùng footprint và mô hình 3D mà không linh kiện nào khác dùng. Linh kiện đã đặt trên schematic và PCB vẫn còn, nhưng không cập nhật từ thư viện được nữa. Khi xóa linh kiện cuối cùng, thư viện trống vẫn còn để Altium không báo thiếu file.
+**Delete…** removes the symbol, along with the footprint and 3D model if no other part uses them. Parts already placed in schematics and PCBs stay, but can no longer be updated from the library. When the last part is deleted, an empty library remains, so that Altium does not report a missing file.
 
-### Nhập từ loader cũ
+### Importing from older loaders
 
-PartLoader tự tìm thư viện của **SamacSys Altium Library Loader** (`SamacSys.SchLib`) và **SnapEDA Altium Plugin** qua nút của chúng trong menu Altium và các thư mục cài mặc định. Thư viện ở chỗ khác thì bấm **Chọn thư mục…**; các thư mục con cũng được đọc, trừ `History`, `Temp`, `Backup…`.
+PartLoader finds the libraries of the **SamacSys Altium Library Loader** (`SamacSys.SchLib`) and the **SnapEDA Altium Plugin** through their buttons in Altium's menus and their default installation folders. For a library somewhere else, press **Choose folder…**; subfolders are read too, except `History`, `Temp`, `Backup…`.
 
-- Thư viện cũ chỉ được đọc, không bị sửa.
-- Linh kiện trùng tên với linh kiện đã có hiện màu xám và không được đánh dấu sẵn. Nếu vẫn chọn, nó được thêm thành `<mã>_2`. Khi nhiều file cũ có cùng một mã, bản trong file mới nhất được đánh dấu.
-- Symbol dùng footprint nằm ở một thư viện khác vẫn giữ nguyên liên kết tới thư viện đó.
-- Bản vẽ cũ vẫn trỏ tới thư viện cũ, vì vậy đừng xóa thư viện cũ khi còn dùng các bản vẽ đó.
+- Old libraries are only read, never changed.
+- Parts whose name is already in the library are gray and not ticked. If you tick one anyway, it is added as `<part number>_2`. When several old files have the same part number, the one in the newest file is ticked.
+- A symbol whose footprint is in another library keeps its link to that library.
+- Old drawings still point to the old library, so do not delete it while you use those drawings.
 
-Bản 1.0 lưu mỗi linh kiện một thư mục. Lần chạy đầu tiên, bản 1.1 chép các linh kiện đó vào thư viện chung và giữ nguyên thư mục cũ, vì schematic cũ có thể còn trỏ tới.
+Version 1.0 kept each part in its own folder. On its first run, version 1.1 or later copies those parts into the shared library and leaves the old folders in place, because old schematics may still point to them.
 
-## Thiết lập và tài khoản
+## Settings and account
 
-- Thiết lập nằm ở `%APPDATA%\PartLoader\settings.json`. Mật khẩu SamacSys được mã hóa theo tài khoản Windows, nên chép file sang máy hay tài khoản khác thì phải nhập lại mật khẩu.
-- Proxy: PartLoader dùng thiết lập của Windows. Muốn dùng proxy riêng thì nhập dạng `máy:cổng` trong **Cài đặt**.
-- Symbol SamacSys được vẽ theo kiểu Altium (khung vàng); có thể tắt trong **Cài đặt**.
+- Settings are in `%APPDATA%\PartLoader\settings.json`. The SamacSys password is encrypted for your Windows account, so after copying the file to another computer or account you have to enter the password again.
+- Language: change it under **Language / Ngôn ngữ** in Settings; the window reopens in the new language right away. Messages shown inside Altium follow it too.
+- Proxy: PartLoader uses the Windows settings. To use another proxy, enter it as `host:port` in Settings.
+- SamacSys symbols are drawn in Altium style (yellow box); this can be turned off in Settings.
 
-## Dành cho người bảo trì
+## For maintainers
 
 ```powershell
 .\build.ps1
 ```
 
-Lệnh trên chạy kiểm thử rồi tạo `dist\PartLoader`, file zip và bộ cài `dist\PartLoader-Setup-<phiên bản>.exe`. Cần .NET SDK 9.0.200 trở lên. Phiên bản khai báo ở một chỗ duy nhất: `Directory.Build.props`.
+This runs the tests, then makes `dist\PartLoader`, the zip file and the installer `dist\PartLoader-Setup-<version>.exe`. It needs .NET SDK 9.0.200 or later. The version is set in one place only: `Directory.Build.props`.
 
 ```
-src/PartLoader.Core      toàn bộ xử lý, không có giao diện
-  Design.cs              mô hình trung gian: Symbol, Footprint
-  Altium/                đọc và ghi SchLib, PcbLib, IntLib (không cần Altium)
-  Sources/               SamacSys, EasyEDA, SnapEDA, file tải về, thư viện của loader cũ
-  PartStore.cs           thư viện chung trên đĩa
-  Installation.cs        cài và gỡ chương trình
-  Bridge/                nút trong menu Altium và lệnh đặt linh kiện
-src/PartLoader.App       giao diện WinForms
-src/PartLoader.Setup     bộ cài: một file exe chứa sẵn chương trình
-altium/                  script chạy trong Altium: mở app, đặt linh kiện
-tests/PartLoader.Tests   kiểm thử, không cần mạng hay Altium
+src/PartLoader.Core      all the processing, without a user interface
+  Texts.cs               language of the user interface and messages
+  Design.cs              the model in between: Symbol, Footprint
+  Altium/                reads and writes SchLib, PcbLib, IntLib (without Altium)
+  Sources/               SamacSys, EasyEDA, SnapEDA, downloaded files, libraries of older loaders
+  PartStore.cs           the shared library on disk
+  Installation.cs        installs and uninstalls the program
+  Bridge/                the button in Altium's menus and the command to place a part
+src/PartLoader.App       the WinForms user interface
+src/PartLoader.Setup     the installer: one exe file with the program inside
+altium/                  the script that runs in Altium: opens the app, places parts
+tests/PartLoader.Tests   the tests, which need neither a network nor Altium
 ```
 
-Luồng dữ liệu: nguồn → `PartFiles` (SchLib + PcbLib) → `PartStore` → `AltiumBridge`.
+Data flow: source → `PartFiles` (SchLib + PcbLib) → `PartStore` → `AltiumBridge`.
 
-- **Thêm nguồn mới**: viết một lớp trong `Sources/` trả về `PartFiles`, rồi gọi `store.Save` từ `MainForm`. Nguồn chỉ có dữ liệu vẽ thì dựng `Symbol` và `Footprint`, sau đó dùng `SchLib.Write` và `PcbLib.Write`.
-- **SamacSys thêm lệnh vẽ mới**: thanh trạng thái báo "Bỏ qua lệnh vẽ chưa hỗ trợ". Thêm một `case` trong `SamacSysDrawing.Run`.
-- **EasyEDA thêm hình mới**: thanh trạng thái báo "Bỏ qua hình chưa hỗ trợ". Thêm một `case` trong `EasyEdaDrawing`. Đơn vị là 10 mil, trục Y hướng xuống. Vị trí 3D tính từ đường bao vẽ trên footprint và lưới OBJ, vì EasyEDA không cho biết gốc của mô hình. Định dạng này không có tài liệu chính thức; cách gọi máy chủ được tham khảo từ [EasyEDALoader](https://github.com/expired6978/EasyEDALoader) (GPL-3.0), không dùng lại mã nguồn của họ.
-- **Gộp thư viện** (`SchLib.Merge`, `PcbLib.Merge`): chép nguyên phần lưu của từng linh kiện, chỉ sửa danh sách ở đầu file, tên và liên kết. Không đọc ra rồi vẽ lại, vì sẽ mất những gì người dùng đã thêm trong Altium.
-- **Xóa khỏi thư viện** (`SchLib.Remove`, `PcbLib.Remove`): mô hình 3D được gọi theo số thứ tự, nên phải đánh số lại các mô hình còn lại sau khi xóa.
-- **Trang SnapEDA** (`SnapEdaView.cs`): chỉ là trình duyệt và chỗ nhận file. Không thêm code tự bấm hay đọc trang; muốn tự động hoàn toàn thì phải xin API chính thức tại <https://www.snapeda.com/get-api/>.
-- **Altium đọc footprint báo lỗi**: Altium từ chối cả footprint nếu một byte lệch chỗ. Các khối mặc định trong `PcbLib.cs` lấy từ file do Altium 26 lưu; so sánh lại với file mới khi cần.
-- **Altium vẽ khối hộp xám thay cho mô hình 3D**: thân linh kiện không tìm được mô hình của nó. `MODEL.CHECKSUM` trong thân là số không dấu, còn `CHECKSUM` trong danh sách mô hình là số có dấu. Đường bao và độ cao của thân lấy từ chính file STEP (`StepSize.cs`). Khi mở app, `PartStore.Repair` sửa các thân do bản 1.3.0 trở về trước ghi; thân đã được Altium lưu lại thì để nguyên.
-- **Script `altium/PartLoader.pas`**: giữ thật nhỏ. Lỗi không được bắt sẽ làm Altium dừng trong trình gỡ lỗi. `@@APP@@` và `@@JOB@@` được thay khi PartLoader ghi script ra.
-- **Menu**: Altium ghi đè `DXP.RCS` khi đóng, nên chỉ sửa được lúc Altium đã tắt. Bản cũ được giữ ở `DXP.RCS.PartLoader.bak`.
-- **Bộ cài** không được sửa, chuyển hay xóa file nào đã có trong thư mục thư viện, chỉ tạo file thư viện còn thiếu; `InstallationTests` kiểm tra điều này. Khi gỡ, chỉ xóa theo tên những file đã cài, vì thư viện có thể nằm cùng thư mục với chương trình. Thử bộ cài mà không đụng tới máy thật: `PartLoader-Setup-<phiên bản>.exe --data <thư mục tạm>`, rồi chọn thư mục cài trong thư mục tạm.
-- **Installed Libraries** (`AltiumLibraries.cs`): danh sách nằm trong registry, Altium đọc khi mở và ghi đè khi đóng, nên chỉ sửa được lúc Altium đã tắt. Khi Altium đang mở, thủ tục `AddLibraries` trong script thêm các file ghi ở `altium\libraries.txt` rồi chép danh sách sang `added.txt`. Gửi lệnh cho Altium làm cửa sổ Altium hiện lên trước, vì vậy PartLoader chỉ gửi khi `added.txt` chưa khớp.
-- Thử giao diện mà không đụng tới thiết lập thật: `PartLoader.exe --data <thư mục tạm>`.
-- Đặt linh kiện dùng cách gọi `X2.EXE -RScriptingSystem:RunScript(...)`: Altium đang mở sẽ nhận lệnh, không mở thêm bản mới.
+- **Text shown to the user**: write both languages where the text is used, `T("English", "Tiếng Việt")`. Do not keep such texts in `const` or `static readonly` fields, because the language can change while the program runs. The Altium script gets its texts through the `@@…@@` marks.
+- **Documentation**: `README.md` and `README.vi.md` have the same content; change both.
+- **Adding a source**: write a class in `Sources/` that returns `PartFiles`, then call `store.Save` from `MainForm`. A source with only drawing data builds a `Symbol` and a `Footprint`, then uses `SchLib.Write` and `PcbLib.Write`.
+- **New SamacSys drawing command**: the status bar says "Skipped an unsupported drawing command". Add a `case` in `SamacSysDrawing.Run`.
+- **New EasyEDA shape**: the status bar says "Skipped an unsupported shape". Add a `case` in `EasyEdaDrawing`. The unit is 10 mil and the Y axis points down. The 3D position is worked out from the outline drawn on the footprint and the OBJ mesh, because EasyEDA does not give the model's origin. The format has no official documentation; how to call the server was learned from [EasyEDALoader](https://github.com/expired6978/EasyEDALoader) (GPL-3.0), without reusing its code.
+- **Merging libraries** (`SchLib.Merge`, `PcbLib.Merge`): copies each part's storage as it is, and changes only the lists at the start of the file, the names and the links. Do not read parts and draw them again, because that loses what the user has added in Altium.
+- **Removing from a library** (`SchLib.Remove`, `PcbLib.Remove`): 3D models are referred to by number, so the remaining ones have to be renumbered.
+- **SnapEDA page** (`SnapEdaView.cs`): only a browser and a place to receive files. Do not add code that clicks or reads the page; full automation needs the official API from <https://www.snapeda.com/get-api/>.
+- **Altium reports an error when reading a footprint**: Altium rejects the whole footprint if a single byte is out of place. The default blocks in `PcbLib.cs` come from a file saved by Altium 26; compare with a new file when needed.
+- **Altium draws a gray box instead of the 3D model**: the component body cannot find its model. `MODEL.CHECKSUM` in the body is unsigned, while `CHECKSUM` in the list of models is signed. The body's outline and height come from the STEP file itself (`StepSize.cs`). When the app opens, `PartStore.Repair` fixes bodies written by version 1.3.0 and earlier; bodies that Altium has saved since are left alone.
+- **Script `altium/PartLoader.pas`**: keep it small. An uncaught error stops Altium in its debugger. The `@@…@@` marks are replaced when PartLoader writes the script.
+- **Menu**: Altium overwrites `DXP.RCS` when it closes, so it can only be changed while Altium is closed. The previous copy is kept as `DXP.RCS.PartLoader.bak`.
+- **The installer** must not change, move or delete any file that is already in the library folder, and only creates missing library files; `InstallationTests` checks this. Uninstalling deletes only the installed files, by name, because the library may be in the same folder as the program. To try the installer without touching the real computer: `PartLoader-Setup-<version>.exe --data <temporary folder>`, then choose an installation folder inside the temporary folder.
+- **Installed Libraries** (`AltiumLibraries.cs`): the list is in the registry; Altium reads it on start and overwrites it on closing, so it can only be changed while Altium is closed. While Altium is open, the script's `AddLibraries` procedure adds the files listed in `altium\libraries.txt`, then copies that list to `added.txt`. Sending Altium a command brings its window to the front, so PartLoader only does so when `added.txt` does not match.
+- To try the app without touching the real settings: `PartLoader.exe --data <temporary folder>`. The library folder is still the usual one until you change it in Settings.
+- Placing a part calls `X2.EXE -RScriptingSystem:RunScript(...)`: an open Altium takes the command and no second copy starts.

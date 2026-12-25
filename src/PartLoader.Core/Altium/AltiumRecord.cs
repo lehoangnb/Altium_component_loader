@@ -123,7 +123,7 @@ static class Binary
         for (int n; (n = stream.Read(buffer, 0, buffer.Length)) > 0;)
         {
             memory.Write(buffer, 0, n);
-            if (memory.Length > limit) throw new PartException("File thư viện quá lớn.");
+            if (memory.Length > limit) throw new PartException(T("The library file is too large.", "File thư viện quá lớn."));
         }
         return memory.ToArray();
     }

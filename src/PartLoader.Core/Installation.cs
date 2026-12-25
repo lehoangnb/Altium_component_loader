@@ -13,6 +13,9 @@ public sealed class Installation(string settingsFile, AltiumMenu menu, AltiumLib
     /// <summary>The library in use, or the usual place for a new one.</summary>
     public string Library => Settings.Load(settingsFile).LibraryFolder;
 
+    /// <summary>The language the user chose before, or the usual one.</summary>
+    public string Language => Settings.Load(settingsFile).Language;
+
     public bool HasAltium => menu.Files.Count > 0;
 
     /// <summary>Where the program is already, so that it is replaced there; else a folder that needs no administrator.</summary>
@@ -29,13 +32,13 @@ public sealed class Installation(string settingsFile, AltiumMenu menu, AltiumLib
         path = path.Trim();
         try { if (PartStore.IsUsablePath(path) && Path.GetFullPath(path).TrimEnd('\\') is var full && PartStore.IsUsablePath(full)) return full; }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { }
-        throw new PartException(what + " phải là đường dẫn đầy đủ, không dấu và không có ký tự đặc biệt, ví dụ D:\\PartLoader.");
+        throw new PartException(what + T(" must be a full path without accented letters or special characters, for example D:\\PartLoader.", " phải là đường dẫn đầy đủ, không dấu và không có ký tự đặc biệt, ví dụ D:\\PartLoader."));
     }
 
     /// <param name="files">The program: names and contents.</param>
     public void Install(string folder, string library, IReadOnlyDictionary<string, byte[]> files, bool addButton)
     {
-        (folder, library) = (CheckFolder(folder, "Thư mục cài đặt"), CheckFolder(library, "Thư mục thư viện"));
+        (folder, library) = (CheckFolder(folder, T("The program folder", "Thư mục cài đặt")), CheckFolder(library, T("The library folder", "Thư mục thư viện")));
         RequireClosed();
         var bridge = Bridge(folder);
         addButton &= !menu.IsInstalled(bridge.ProjectPath); // then nothing has to change, and Altium may stay open
@@ -52,6 +55,7 @@ public sealed class Installation(string settingsFile, AltiumMenu menu, AltiumLib
         store.Create();
         var settings = Settings.Load(settingsFile);
         settings.LibraryFolder = library;
+        settings.Language = Texts.Language;
         settings.Save(settingsFile);
         if (settings.AddToAltium)
         {
@@ -80,12 +84,12 @@ public sealed class Installation(string settingsFile, AltiumMenu menu, AltiumLib
 
     void RequireClosed()
     {
-        if (appRunning()) throw new PartException("PartLoader đang mở. Hãy đóng PartLoader rồi thử lại.");
+        if (appRunning()) throw new PartException(T("PartLoader is open. Close it, then try again.", "PartLoader đang mở. Hãy đóng PartLoader rồi thử lại."));
     }
 
     static void Write(string folder, Action action)
     {
         try { action(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new PartException($"Không ghi được vào {folder}. Hãy chọn thư mục khác hoặc đóng chương trình đang dùng thư mục này.\n\n{e.Message}", e); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new PartException(T($"Could not write to {folder}. Choose another folder, or close the program that is using this one.\n\n{e.Message}", $"Không ghi được vào {folder}. Hãy chọn thư mục khác hoặc đóng chương trình đang dùng thư mục này.\n\n{e.Message}"), e); }
     }
 }

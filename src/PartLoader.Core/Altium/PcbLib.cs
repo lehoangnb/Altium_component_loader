@@ -300,7 +300,7 @@ public static class PcbLib
         for (var p = 0; p + 4 <= data.Length;)
         {
             var size = BitConverter.ToInt32(data, p);
-            if (size < 0 || p + 4 + size > data.Length) throw new PartException("Thư viện footprint bị hỏng.");
+            if (size < 0 || p + 4 + size > data.Length) throw new PartException(T("The footprint library is damaged.", "Thư viện footprint bị hỏng."));
             result.Add(data.Skip(p + 4).Take(size).ToArray());
             p += 4 + size;
         }

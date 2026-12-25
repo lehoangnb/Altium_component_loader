@@ -39,7 +39,7 @@ begin
   try
     RunApplication('"@@APP@@"');
   except
-    ShowMessage('Không mở được PartLoader: @@APP@@');
+    ShowMessage('@@NOT_OPENED@@@@APP@@');
   end;
 end;
 
@@ -66,7 +66,7 @@ begin
       if Sheet <> nil then IsSheet := Sheet.ObjectId = eSheet;
       if not IsSheet then
       begin
-        ShowMessage('Hãy mở hoặc chuyển sang một bản vẽ schematic (.SchDoc) rồi đặt lại linh kiện.');
+        ShowMessage('@@NO_SHEET@@');
         Exit;
       end;
 
@@ -76,7 +76,7 @@ begin
       AddStringParameter('Library', Job[1]);
       RunProcess('IntegratedLibrary:PlaceLibraryComponent');
     except
-      ShowMessage('Altium không đặt được linh kiện này. Hãy thử mở thư viện của nó bằng nút Mở thư mục trong PartLoader.');
+      ShowMessage('@@NOT_PLACED@@');
     end;
   finally
     Job.Free;

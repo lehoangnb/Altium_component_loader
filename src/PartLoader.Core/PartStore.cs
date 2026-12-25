@@ -147,7 +147,7 @@ public sealed class PartStore(string root)
 
     void Prepare()
     {
-        if (!IsUsablePath(Root)) throw new PartException("Thư mục thư viện không được có dấu tiếng Việt hoặc ký tự đặc biệt: " + Root);
+        if (!IsUsablePath(Root)) throw new PartException(T("The library folder must not have accented letters or special characters: ", "Thư mục thư viện không được có dấu tiếng Việt hoặc ký tự đặc biệt: ") + Root);
         Directory.CreateDirectory(Root);
     }
 
@@ -175,7 +175,7 @@ public sealed class PartStore(string root)
         finally { if (File.Exists(work)) File.Delete(work); }
     }
 
-    static PartException NotWritable(string file, Exception e) => new($"Không ghi được {file}.\nNếu thư viện này đang mở trong Altium, hãy lưu và đóng nó rồi thử lại.", e);
+    static PartException NotWritable(string file, Exception e) => new(T($"Could not write {file}.\nIf this library is open in Altium, save and close it, then try again.", $"Không ghi được {file}.\nNếu thư viện này đang mở trong Altium, hãy lưu và đóng nó rồi thử lại."), e);
 
     List<StoredPart> ReadIndex()
     {

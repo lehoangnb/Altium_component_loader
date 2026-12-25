@@ -30,7 +30,7 @@ public static class CompoundFile
             Check(CreateILockBytesOnHGlobal(IntPtr.Zero, true, out memory));
             memory.WriteAt(0, file, file.Length, out _);
             if (StgOpenStorageOnILockBytes(memory, null, ReadWrite | Exclusive, IntPtr.Zero, 0, out root) != 0)
-                throw new PartException("File không phải là thư viện Altium hoặc đã bị hỏng.");
+                throw new PartException(T("The file is not an Altium library, or it is damaged.", "File không phải là thư viện Altium hoặc đã bị hỏng."));
             return ReadStorage(root);
         }
         finally { Release(root); Release(memory); }

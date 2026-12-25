@@ -13,8 +13,8 @@ sealed class SnapEdaView : UserControl
 {
     readonly string profile;
     readonly WebView2 web = new() { Dock = DockStyle.Fill };
-    readonly CheckBox place = new() { Text = "Đặt vào schematic ngay sau khi tải", AutoSize = true, Checked = true, Margin = new(12, 7, 3, 3) };
-    readonly Button back = Ui.Button('\uE72B', "Quay lại");
+    readonly CheckBox place = new() { Text = T("Place in schematic right after downloading", "Đặt vào schematic ngay sau khi tải"), AutoSize = true, Checked = true, Margin = new(12, 7, 3, 3) };
+    readonly Button back = Ui.Button('\uE72B', T("Back", "Quay lại"));
 
     /// <summary>A finished download, in a folder of its own that the receiver deletes.</summary>
     public event Action<string>? Downloaded;
@@ -52,12 +52,12 @@ sealed class SnapEdaView : UserControl
         var file = Path.Combine(Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "PartLoader", Guid.NewGuid().ToString("N"))).FullName, name);
         e.ResultFilePath = file;
         e.Handled = true;
-        Message?.Invoke("Đang tải " + name + "…");
+        Message?.Invoke(T("Downloading ", "Đang tải ") + name + "…");
         var download = e.DownloadOperation;
         download.StateChanged += (_, _) =>
         {
             if (download.State == CoreWebView2DownloadState.Completed) Downloaded?.Invoke(file);
-            else if (download.State == CoreWebView2DownloadState.Interrupted) Message?.Invoke("Tải không thành công. Hãy thử lại trên trang SnapEDA.");
+            else if (download.State == CoreWebView2DownloadState.Interrupted) Message?.Invoke(T("The download failed. Try again on the SnapEDA page.", "Tải không thành công. Hãy thử lại trên trang SnapEDA."));
         };
     }
 }

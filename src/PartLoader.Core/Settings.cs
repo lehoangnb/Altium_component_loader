@@ -17,6 +17,8 @@ public sealed class Settings
     public bool AddToAltium { get; set; } = true;
     /// <summary>Empty to use the Windows proxy settings, else host:port.</summary>
     public string Proxy { get; set; } = "";
+    /// <summary>"en" or "vi"; see <see cref="Texts"/>.</summary>
+    public string Language { get; set; } = Texts.English;
 
     [ScriptIgnore]
     public string Password
@@ -56,6 +58,6 @@ public sealed class Settings
     {
         if (Proxy.Trim() == "") return null;
         try { return new WebProxy(Proxy.Trim()); }
-        catch (UriFormatException e) { throw new PartException("Địa chỉ proxy phải có dạng máy:cổng, ví dụ 192.168.1.1:8080", e); }
+        catch (UriFormatException e) { throw new PartException(T("The proxy address must have the form host:port, for example 192.168.1.1:8080", "Địa chỉ proxy phải có dạng máy:cổng, ví dụ 192.168.1.1:8080"), e); }
     }
 }

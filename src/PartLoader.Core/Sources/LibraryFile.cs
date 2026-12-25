@@ -11,7 +11,7 @@ public sealed record SamacSysTicket(string? PartId, string? PartNumber, string P
 public static class LibraryFile
 {
     static readonly string[] Libraries = [".intlib", ".schlib", ".pcblib"];
-    public const string DialogFilter = "Linh kiện tải về|*.zip;*.IntLib;*.SchLib;*.PcbLib;*.epw";
+    public static string DialogFilter => T("Downloaded parts|*.zip;*.IntLib;*.SchLib;*.PcbLib;*.epw", "Linh kiện tải về|*.zip;*.IntLib;*.SchLib;*.PcbLib;*.epw");
 
     static string Extension(string name) => Path.GetExtension(name).ToLowerInvariant();
 
@@ -66,15 +66,15 @@ public static class LibraryFile
                 Take(e.Name, () => { using var stream = e.Open(); return Binary.ReadAll(stream); });
             if (sch == null && pcb == null)
                 throw new PartException(zip.Entries.Any(e => Extension(e.Name) == ".lia")
-                    ? "File này ở định dạng P-CAD cũ (.lia). Hãy kéo file .lia vào Altium để chuyển đổi."
-                    : "File ZIP không có thư viện Altium. Trên SnapEDA, hãy chọn định dạng Altium khi tải.");
+                    ? T("This file is in the old P-CAD format (.lia). Drag the .lia file into Altium to convert it.", "File này ở định dạng P-CAD cũ (.lia). Hãy kéo file .lia vào Altium để chuyển đổi.")
+                    : T("The ZIP file has no Altium library. On SnapEDA, choose the Altium format when downloading.", "File ZIP không có thư viện Altium. Trên SnapEDA, hãy chọn định dạng Altium khi tải."));
         }
         else Take(file, () => File.ReadAllBytes(file));
-        if (sch == null && pcb == null) throw new PartException("File không có thư viện Altium.");
+        if (sch == null && pcb == null) throw new PartException(T("The file has no Altium library.", "File không có thư viện Altium."));
 
         // Reading them now refuses a damaged file before anything is stored.
         var symbols = sch == null ? [] : SchLib.Read(sch);
-        if (sch != null && symbols.Count == 0) throw new PartException("Thư viện symbol trống.");
+        if (sch != null && symbols.Count == 0) throw new PartException(T("The symbol library is empty.", "Thư viện symbol trống."));
         if (pcb != null) PcbLib.Read(pcb);
 
         // "NE555DR (1).zip" is the browser's name for a second download.
@@ -85,13 +85,13 @@ public static class LibraryFile
         {
             Manufacturer = Parameter("MF") is { Length: > 0 } mf ? mf : Parameter("MANUFACTURER"),
             Description = symbol?.Description.Trim() ?? "",
-            Warnings = symbols.Count > 1 ? [$"Thư viện có {symbols.Count} symbol; Loader dùng {symbol!.Name}."] : [],
+            Warnings = symbols.Count > 1 ? [T($"The library has {symbols.Count} symbols; PartLoader uses {symbol!.Name}.", $"Thư viện có {symbols.Count} symbol; Loader dùng {symbol!.Name}.")] : [],
         };
     }
 
     static ZipArchive OpenZip(string file)
     {
         try { return ZipFile.OpenRead(file); }
-        catch (InvalidDataException e) { throw new PartException("File ZIP bị hỏng hoặc chưa tải xong.", e); }
+        catch (InvalidDataException e) { throw new PartException(T("The ZIP file is damaged or not fully downloaded.", "File ZIP bị hỏng hoặc chưa tải xong."), e); }
     }
 }

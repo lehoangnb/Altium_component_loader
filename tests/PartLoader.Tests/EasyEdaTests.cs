@@ -149,7 +149,7 @@ public class EasyEdaTests
         Assert.Equal(["1", "2", "8", "3", "4"], d.Symbol.Pins.Select(p => p.Designator));
         Assert.True(d.Symbol.Pins[3].Y < d.Symbol.Pins[1].Y);
         Assert.Equal(0, d.Symbol.Pins[3].Y % 100);
-        Assert.Contains("2 phần", d.Warnings[0]);
+        Assert.Contains("2 units", d.Warnings[0]);
     }
 
     [Fact]
@@ -212,7 +212,7 @@ public class EasyEdaTests
     {
         var server = new Server(_ => (HttpStatusCode.Forbidden, Encoding.ASCII.GetBytes("<html>Request blocked.")));
         var e = await Assert.ThrowsAsync<PartException>(() => new EasyEdaClient(null, server).Download(Part));
-        Assert.Contains("đợi vài phút", e.Message);
+        Assert.Contains("Wait a few minutes", e.Message);
         Assert.Single(server.Asked);
     }
 

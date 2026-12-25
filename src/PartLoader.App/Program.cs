@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Runtime.InteropServices;
 using PartLoader.Core;
 
@@ -23,10 +24,18 @@ static class Program
         }
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        using var form = new MainForm(settingsFile);
-        var wait = ThreadPool.RegisterWaitForSingleObject(show, (_, _) => { try { form.BeginInvoke(form.ComeToFront); } catch (InvalidOperationException) { } }, null, -1, false);
-        Application.Run(form);
-        wait.Unregister(null);
+        (Rectangle Bounds, FormWindowState State)? last = null;
+        while (true)
+        {
+            Texts.Language = Settings.Load(settingsFile).Language;
+            using var form = new MainForm(settingsFile);
+            if (last is var (bounds, state)) form.Load += (_, _) => (form.Bounds, form.WindowState) = (bounds, state);
+            var wait = ThreadPool.RegisterWaitForSingleObject(show, (_, _) => { try { form.BeginInvoke(form.ComeToFront); } catch (InvalidOperationException) { } }, null, -1, false);
+            Application.Run(form);
+            wait.Unregister(null);
+            if (!form.Reopen) return;
+            last = (form.WindowState == FormWindowState.Normal ? form.Bounds : form.RestoreBounds, form.WindowState);
+        }
     }
 
     [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int process);

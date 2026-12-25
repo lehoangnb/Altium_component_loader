@@ -13,7 +13,7 @@ public sealed class DownloadWatcher : IDisposable
 
     public DownloadWatcher(string folder)
     {
-        if (!Directory.Exists(folder)) throw new PartException("Không tìm thấy thư mục tải về: " + folder);
+        if (!Directory.Exists(folder)) throw new PartException(T("The downloads folder was not found: ", "Không tìm thấy thư mục tải về: ") + folder);
         watcher = new FileSystemWatcher(folder) { NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size };
         watcher.Created += (_, e) => Check(e.FullPath);
         watcher.Changed += (_, e) => Check(e.FullPath);

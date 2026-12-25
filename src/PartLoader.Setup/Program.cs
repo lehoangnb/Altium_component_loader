@@ -1,3 +1,5 @@
+using PartLoader.Core;
+
 namespace PartLoader.Setup;
 
 static class Program
@@ -16,8 +18,9 @@ static class Program
         var data = Array.IndexOf(args, "--data") is >= 0 and var i && i + 1 < args.Length ? Path.GetFullPath(args[i + 1]) : null;
         var files = typeof(Program).Assembly.GetManifestResourceNames().Where(n => n.StartsWith(Prefix, StringComparison.Ordinal)).ToDictionary(n => n.Substring(Prefix.Length), Read);
         var place = new Place(data);
-        if (args.Contains("--uninstall")) Uninstaller.Run(place, files.Keys);
-        else Application.Run(new SetupForm(place, files));
+        Texts.Language = place.Installation.Language;
+        if (args.Contains("--uninstall")) { Uninstaller.Run(place, files.Keys); return; }
+        for (var form = new SetupForm(place, files, null); form != null; form = form.Next) Application.Run(form);
     }
 
     static byte[] Read(string resource)

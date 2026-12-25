@@ -343,7 +343,7 @@ public static class SchLib
         for (var p = 0; p + 4 <= data.Length;)
         {
             var size = BitConverter.ToInt32(data, p) & 0xFFFFFF;
-            if (p + 4 + size > data.Length) throw new PartException("Thư viện symbol bị hỏng.");
+            if (p + 4 + size > data.Length) throw new PartException(T("The symbol library is damaged.", "Thư viện symbol bị hỏng."));
             var body = new byte[size];
             Array.Copy(data, p + 4, body, 0, size);
             yield return (data[p + 3] != 0, body);

@@ -29,7 +29,7 @@ public class LibraryFileTests : WithFolder
 
     [Theory]
     [InlineData("x.lia", "P-CAD")]
-    [InlineData("x.kicad_mod", "định dạng Altium")]
+    [InlineData("x.kicad_mod", "Altium format")]
     public void Other_formats_are_explained(string inside, string message) =>
         Assert.Contains(message, Assert.Throws<PartException>(() => LibraryFile.Read(Samples.Zip(At("x.zip"), (inside, Text("x"))))).Message);
 

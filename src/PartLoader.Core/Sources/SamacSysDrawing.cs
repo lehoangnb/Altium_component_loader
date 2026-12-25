@@ -29,9 +29,9 @@ public sealed class SamacSysDrawing
             catch (Exception e) when (e is FormatException or OverflowException or IndexOutOfRangeException or ArgumentOutOfRangeException)
             {
                 // A pad or pin left out would give a wrong part without anyone noticing.
-                throw new PartException("Không hiểu dữ liệu linh kiện nhận được: " + line, e);
+                throw new PartException(T("The part data received could not be understood: ", "Không hiểu dữ liệu linh kiện nhận được: ") + line, e);
             }
-        if (d.Symbol == null && d.Footprint == null) throw new PartException("Dữ liệu nhận được không có symbol và footprint.");
+        if (d.Symbol == null && d.Footprint == null) throw new PartException(T("The data received has no symbol and footprint.", "Dữ liệu nhận được không có symbol và footprint."));
         if (d.Footprint != null && d.Symbol?.Parameters.FirstOrDefault(p => p.Key == "Height").Value is { } height
             && Regex.Match(height, @"^\s*([\d.]+)\s*mm") is { Success: true } m) d.Footprint.Height = Number(m.Groups[1].Value);
         return d;
@@ -82,7 +82,7 @@ public sealed class SamacSysDrawing
                 break;
             case "FinaliseComponentInLib": break;
             default:
-                if (Regex.IsMatch(a[0], "^(Create|Draw|Add|Assign)[A-Za-z0-9]*$")) Warnings.Add("Bỏ qua lệnh vẽ chưa hỗ trợ: " + a[0]);
+                if (Regex.IsMatch(a[0], "^(Create|Draw|Add|Assign)[A-Za-z0-9]*$")) Warnings.Add(T("Skipped an unsupported drawing command: ", "Bỏ qua lệnh vẽ chưa hỗ trợ: ") + a[0]);
                 break;
         }
 

@@ -33,8 +33,8 @@ public sealed class EasyEdaDrawing
 
     public static EasyEdaDrawing Parse(string json)
     {
-        var part = Json.Parse(json, "Không hiểu dữ liệu linh kiện của EasyEDA.").At("result");
-        if (part.At("dataStr") == null) throw new PartException("EasyEDA chưa có symbol và footprint cho linh kiện này.");
+        var part = Json.Parse(json, T("The part data from EasyEDA could not be understood.", "Không hiểu dữ liệu linh kiện của EasyEDA.")).At("result");
+        if (part.At("dataStr") == null) throw new PartException(T("EasyEDA has no symbol and footprint for this part yet.", "EasyEDA chưa có symbol và footprint cho linh kiện này."));
         var d = new EasyEdaDrawing();
         var facts = part.At("dataStr", "head", "c_para");
         d.Name = new[] { facts.Text("Manufacturer Part"), facts.Text("name"), part.Text("title") }.First(n => n != "" || n == part.Text("title"));
@@ -46,8 +46,8 @@ public sealed class EasyEdaDrawing
 
         var units = part.List("subparts").Select(p => p.At("dataStr")).DefaultIfEmpty(part.At("dataStr")).ToList();
         foreach (var unit in units) d.Each(unit, new Unit(d, unit).Draw);
-        if (units.Count > 1) d.Warnings.Add($"Symbol có {units.Count} phần, được vẽ chung thành một.");
-        if (d.Symbol.Pins.Count == 0) throw new PartException("Symbol của EasyEDA không có chân nào.");
+        if (units.Count > 1) d.Warnings.Add(T($"The symbol has {units.Count} units, drawn together as one.", $"Symbol có {units.Count} phần, được vẽ chung thành một."));
+        if (d.Symbol.Pins.Count == 0) throw new PartException(T("The EasyEDA symbol has no pins.", "Symbol của EasyEDA không có chân nào."));
 
         if (part.At("packageDetail", "dataStr") is { } package)
         {
@@ -56,7 +56,7 @@ public sealed class EasyEdaDrawing
             var (x, y) = (Number(package.Text("head", "x")), Number(package.Text("head", "y")));
             d.Each(package, a => d.DrawFootprint(a, x, y));
             d.NameVias();
-            if (d.Footprint.Pads.Count == 0) throw new PartException("Footprint của EasyEDA không có pad nào.");
+            if (d.Footprint.Pads.Count == 0) throw new PartException(T("The EasyEDA footprint has no pads.", "Footprint của EasyEDA không có pad nào."));
         }
         d.ContentId = PartFiles.Id(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", units.Append(part.At("packageDetail", "dataStr")).SelectMany(u => u.List("shape")))));
         return d;
@@ -72,7 +72,7 @@ public sealed class EasyEdaDrawing
             catch (Exception e) when (e is FormatException or OverflowException or IndexOutOfRangeException or ArgumentOutOfRangeException)
             {
                 // A pad or pin left out would give a wrong part without anyone noticing.
-                throw new PartException("Không hiểu dữ liệu linh kiện của EasyEDA: " + (shape.Length > 120 ? shape.Substring(0, 120) + "…" : shape), e);
+                throw new PartException(T("The part data from EasyEDA could not be understood: ", "Không hiểu dữ liệu linh kiện của EasyEDA: ") + (shape.Length > 120 ? shape.Substring(0, 120) + "…" : shape), e);
             }
     }
 
@@ -144,8 +144,8 @@ public sealed class EasyEdaDrawing
                 case "PG": Shape(Joined(a[1], true), a[2], a[5]); break;
                 case "PT": Shape(SvgPath.Parse(a[1]), a[2], a[5]); break;
                 case "A": Shape(SvgPath.Parse(a[1]), a[3], a[6]); break;
-                case "T": if (a.Length < 13 || a[11] != "comment" || a[12] != "") d.Warnings.Add("Chữ trong symbol không được chép sang."); break;
-                default: d.Warnings.Add("Bỏ qua hình chưa hỗ trợ trong symbol: " + a[0] + "."); break;
+                case "T": if (a.Length < 13 || a[11] != "comment" || a[12] != "") d.Warnings.Add(T("Text in the symbol was not copied.", "Chữ trong symbol không được chép sang.")); break;
+                default: d.Warnings.Add(T("Skipped an unsupported shape in the symbol: ", "Bỏ qua hình chưa hỗ trợ trong symbol: ") + a[0] + "."); break;
             }
         }
 
@@ -196,7 +196,7 @@ public sealed class EasyEdaDrawing
         {
             // Notes for EasyEDA itself: mechanical notes, body, leads and marks.
             if (Layer(id) is { } l and not PcbLayer.MultiLayer) return l;
-            if (id is not ("15" or "19" or "99" or "100" or "101")) Warnings.Add($"Bỏ qua hình trên lớp {id} của footprint.");
+            if (id is not ("15" or "19" or "99" or "100" or "101")) Warnings.Add(T($"Skipped a shape on layer {id} of the footprint.", $"Bỏ qua hình trên lớp {id} của footprint."));
             return null;
         }
 
@@ -217,15 +217,15 @@ public sealed class EasyEdaDrawing
                 break;
             case "SOLIDREGION":
                 if (a[1] == "99") { Lines(SvgPath.Parse(a[3]).Pieces, Outline, PcbLayer.Assembly); break; } // the body
-                if (a[4] == "npth") { Warnings.Add("Footprint có rãnh khoét không mạ, hãy vẽ thêm trong Altium."); break; }
+                if (a[4] == "npth") { Warnings.Add(T("The footprint has an unplated slot; add it in Altium.", "Footprint có rãnh khoét không mạ, hãy vẽ thêm trong Altium.")); break; }
                 if (Drawn(a[1]) is not { } l5) break;
-                if (a[4] != "solid") { Warnings.Add("Footprint có vùng khoét trong mảng đồng hoặc nét in không được chép sang."); break; }
+                if (a[4] != "solid") { Warnings.Add(T("The footprint has a cutout in copper or silkscreen that was not copied.", "Footprint có vùng khoét trong mảng đồng hoặc nét in không được chép sang.")); break; }
                 if (l5 == PcbLayer.Assembly) Lines(SvgPath.Parse(a[3]).Pieces, Outline, l5);
                 else f.Regions.AddRange(SvgPath.Parse(a[3]).Outlines().Where(o => o.Count > 2).Select(o => new PcbRegion(o.Select(p => (X(p.X), Y(p.Y))).ToList(), l5)));
                 break;
             case "TEXT": if (a[12] != "none" && a[11] != "" && Drawn(a[7]) is { } l6) Lines(SvgPath.Parse(a[11]).Pieces, Number(a[4]) * Mm, l6); break;
             case "SVGNODE": AddModel(string.Join("~", a.Skip(1)), X, Y); break;
-            default: Warnings.Add("Bỏ qua hình chưa hỗ trợ trong footprint: " + a[0] + "."); break;
+            default: Warnings.Add(T("Skipped an unsupported shape in the footprint: ", "Bỏ qua hình chưa hỗ trợ trong footprint: ") + a[0] + "."); break;
         }
     }
 
@@ -248,7 +248,7 @@ public sealed class EasyEdaDrawing
             case "OVAL" when points.Count == 2 && Distance(points[0], points[1]) > 0.01:
                 turn = Angle(points[0], points[1]) - (w >= h ? 0 : 90);
                 break;
-            case "ELLIPSE" when w != h: Warnings.Add($"Pad {a[8]} hình elip được thay bằng hình bầu dục."); break;
+            case "ELLIPSE" when w != h: Warnings.Add(T($"Pad {a[8]} is an ellipse and was replaced by an oval.", $"Pad {a[8]} hình elip được thay bằng hình bầu dục.")); break;
             case "POLYGON":
                 double x1 = points.Min(p => p.X), x2 = points.Max(p => p.X), y1 = points.Min(p => p.Y), y2 = points.Max(p => p.Y);
                 var area = Math.Abs(points.Select((p, i) => (p, q: points[(i + 1) % points.Count])).Sum(e => e.p.X * e.q.Y - e.q.X * e.p.Y)) / 2;
@@ -260,10 +260,10 @@ public sealed class EasyEdaDrawing
                     var shape = points.Select(p => (X(p.X), Y(p.Y))).ToList();
                     if (layer == PcbLayer.TopCopper) foreach (var l in new[] { layer, PcbLayer.TopSolder, PcbLayer.TopPaste }) f.Regions.Add(new(shape, l));
                     else f.Regions.Add(new(shape, layer));
-                    Warnings.Add($"Pad {a[8]} có hình đặc biệt, gồm một pad tròn và một mảng đồng; hãy kiểm tra lại.");
+                    Warnings.Add(T($"Pad {a[8]} has a special shape, made of a round pad and a copper area; please check it.", $"Pad {a[8]} có hình đặc biệt, gồm một pad tròn và một mảng đồng; hãy kiểm tra lại."));
                     break;
                 }
-                if (area < 0.98 * (x2 - x1) * (y2 - y1)) Warnings.Add($"Pad {a[8]} có hình đặc biệt được thay bằng hình chữ nhật; hãy kiểm tra lại.");
+                if (area < 0.98 * (x2 - x1) * (y2 - y1)) Warnings.Add(T($"Pad {a[8]} has a special shape and was replaced by a rectangle; please check it.", $"Pad {a[8]} có hình đặc biệt được thay bằng hình chữ nhật; hãy kiểm tra lại."));
                 (x, y, w, h, turn) = ((x1 + x2) / 2, (y1 + y2) / 2, x2 - x1, y2 - y1, 0);
                 break;
         }
@@ -314,10 +314,10 @@ public sealed class EasyEdaDrawing
 
     void AddModel(string json, Func<double, double> X, Func<double, double> Y)
     {
-        var node = Json.Parse(json, "Không hiểu dữ liệu 3D của EasyEDA.");
+        var node = Json.Parse(json, T("The 3D data from EasyEDA could not be understood.", "Không hiểu dữ liệu 3D của EasyEDA."));
         var a = node.At("attrs");
         if (a.Text("c_etype") != "outline3D" || a.Text("uuid") == "") return;
-        if (ModelId != "") { Warnings.Add("Footprint có nhiều mô hình 3D, chỉ lấy mô hình đầu tiên."); return; }
+        if (ModelId != "") { Warnings.Add(T("The footprint has several 3D models; only the first was taken.", "Footprint có nhiều mô hình 3D, chỉ lấy mô hình đầu tiên.")); return; }
         ModelId = a.Text("uuid");
         modelName = a.Text("title");
         var turn = SvgPath.Numbers(a.Text("c_rotation").Replace(',', ' '));
@@ -350,6 +350,6 @@ public sealed class EasyEdaDrawing
         Footprint!.Height = Math.Max(0, corners.Max(c => c.Z) - low + modelZ);
         Footprint.Model = new((modelName != "" ? modelName : Footprint.Name) + ".step", step, Turn(modelTurn[0]), Turn(modelTurn[1]), Turn(modelTurn[2]),
             modelX - (corners.Min(c => c.X) + corners.Max(c => c.X)) / 2, modelY - (corners.Min(c => c.Y) + corners.Max(c => c.Y)) / 2, modelZ - low);
-        if (modelTurn[0] % 360 != 0 || modelTurn[1] % 360 != 0) Warnings.Add("Hãy kiểm tra hướng của mô hình 3D trong Altium.");
+        if (modelTurn[0] % 360 != 0 || modelTurn[1] % 360 != 0) Warnings.Add(T("Check the orientation of the 3D model in Altium.", "Hãy kiểm tra hướng của mô hình 3D trong Altium."));
     }
 }

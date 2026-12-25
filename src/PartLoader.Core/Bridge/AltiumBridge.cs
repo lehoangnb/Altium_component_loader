@@ -24,12 +24,19 @@ public sealed class AltiumBridge(string folder, string app)
     public void WriteScript()
     {
         if (!PartStore.IsUsablePath(folder) || !PartStore.IsUsablePath(app))
-            throw new PartException("Hãy chuyển PartLoader sang thư mục có đường dẫn không dấu, ví dụ D:\\PartLoader. Altium không chạy được script ở:\n" + folder);
-        var text = Resource(ScriptName).Replace("@@APP@@", app).Replace("@@JOB@@", JobPath).Replace("@@LIBRARIES@@", LibrariesPath).Replace("@@ADDED@@", AddedPath);
+            throw new PartException(T("Move PartLoader to a folder whose path has no accented letters, for example D:\\PartLoader. Altium cannot run scripts in:\n", "Hãy chuyển PartLoader sang thư mục có đường dẫn không dấu, ví dụ D:\\PartLoader. Altium không chạy được script ở:\n") + folder);
+        var text = Resource(ScriptName)
+            .Replace("@@NOT_OPENED@@", Quoted(T("Could not open PartLoader: ", "Không mở được PartLoader: ")))
+            .Replace("@@NO_SHEET@@", Quoted(T("Open or switch to a schematic (.SchDoc), then place the part again.", "Hãy mở hoặc chuyển sang một bản vẽ schematic (.SchDoc) rồi đặt lại linh kiện.")))
+            .Replace("@@NOT_PLACED@@", Quoted(T("Altium could not place this part. Try opening its library with the Open folder button in PartLoader.", "Altium không đặt được linh kiện này. Hãy thử mở thư viện của nó bằng nút Mở thư mục trong PartLoader.")))
+            .Replace("@@APP@@", app).Replace("@@JOB@@", JobPath).Replace("@@LIBRARIES@@", LibrariesPath).Replace("@@ADDED@@", AddedPath);
         Directory.CreateDirectory(folder);
         WriteIfChanged(Path.Combine(folder, ScriptName), text, new UTF8Encoding(true)); // the mark makes Altium read it as UTF-8
         WriteIfChanged(ProjectPath, Resource(ProjectName), new UTF8Encoding(false));
     }
+
+    /// <summary>For use between the quotes of a Pascal string.</summary>
+    static string Quoted(string text) => text.Replace("'", "''");
 
     /// <summary>Deletes what this class has written, and the folder if Altium has put nothing else in it.</summary>
     public void DeleteScript()
@@ -89,7 +96,7 @@ public sealed class AltiumBridge(string folder, string app)
     {
         if (all.FirstOrDefault(x => x.MainWindowHandle != IntPtr.Zero) is not { } p) return null;
         try { return (p.MainModule.FileName, p.MainWindowHandle); }
-        catch (Win32Exception e) { throw new PartException("Altium đang chạy bằng quyền quản trị. Hãy mở lại Altium theo cách thường.", e); }
+        catch (Win32Exception e) { throw new PartException(T("Altium is running as administrator. Restart Altium the normal way.", "Altium đang chạy bằng quyền quản trị. Hãy mở lại Altium theo cách thường."), e); }
     });
 
     void Run(string exe, string procedure) { using (Process.Start(new ProcessStartInfo(exe, CommandLine(ProjectPath, ScriptName + ">" + procedure)) { UseShellExecute = false })) { } }
@@ -97,8 +104,8 @@ public sealed class AltiumBridge(string folder, string app)
     /// <summary>Hands the part to Altium, where the user clicks it into place. The script adds the libraries on the way.</summary>
     public void Place(string symbol, string schLib, IReadOnlyCollection<string> libraries)
     {
-        if (symbol == "" || !File.Exists(schLib)) throw new PartException("Linh kiện này không có symbol để đặt vào schematic.");
-        var (exe, window) = FindAltium() ?? throw new PartException("Hãy mở Altium cùng một bản vẽ schematic rồi thử lại.");
+        if (symbol == "" || !File.Exists(schLib)) throw new PartException(T("This part has no symbol to place in a schematic.", "Linh kiện này không có symbol để đặt vào schematic."));
+        var (exe, window) = FindAltium() ?? throw new PartException(T("Open Altium with a schematic, then try again.", "Hãy mở Altium cùng một bản vẽ schematic rồi thử lại."));
         WriteScript();
         WriteLibraries(libraries);
         asked = string.Join("|", libraries); // a second command would disturb the placing

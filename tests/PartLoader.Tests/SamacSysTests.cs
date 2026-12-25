@@ -81,9 +81,9 @@ public class SamacSysTests
     }
 
     [Theory]
-    [InlineData("Error: This part ID is not released", "chưa có symbol")]
+    [InlineData("Error: This part ID is not released", "no symbol")]
     [InlineData("Error: quota", "quota")]
-    [InlineData("", "Hãy thử lại")]
+    [InlineData("", "Try again")]
     public async Task Refusals_are_explained(string answer, string message)
     {
         using var c = Client(new Server(_ => Ok(answer)));
@@ -101,7 +101,7 @@ public class SamacSysTests
     public async Task Wrong_password_is_explained()
     {
         using var c = Client(new Server(_ => (HttpStatusCode.Unauthorized, [])));
-        Assert.Contains("mật khẩu", (await Assert.ThrowsAsync<PartException>(() => c.CheckAccount())).Message);
+        Assert.Contains("password", (await Assert.ThrowsAsync<PartException>(() => c.CheckAccount())).Message);
     }
 
     [Theory, InlineData("evil.com/"), InlineData("a@b"), InlineData("")]

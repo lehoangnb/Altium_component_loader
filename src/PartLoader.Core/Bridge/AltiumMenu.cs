@@ -38,7 +38,7 @@ public sealed class AltiumMenu(string altiumData, Func<bool> altiumRunning)
 
     public void Install(string project, string image)
     {
-        if (Files.Count == 0) throw new PartException("Không tìm thấy Altium Designer. Hãy mở Altium một lần, đóng lại rồi thử lại.");
+        if (Files.Count == 0) throw new PartException(T("Altium Designer was not found. Open Altium once, close it, then try again.", "Không tìm thấy Altium Designer. Hãy mở Altium một lần, đóng lại rồi thử lại."));
         ChangeAll(text => Add(text, project, image));
     }
 
@@ -46,7 +46,7 @@ public sealed class AltiumMenu(string altiumData, Func<bool> altiumRunning)
 
     public void RequireClosed()
     {
-        if (altiumRunning()) throw new PartException("Hãy lưu việc đang làm và đóng Altium trước. Khi đóng, Altium ghi đè file menu nên nút sẽ bị mất.");
+        if (altiumRunning()) throw new PartException(T("Save your work and close Altium first. Altium overwrites its menu file when it closes, so the button would be lost.", "Hãy lưu việc đang làm và đóng Altium trước. Khi đóng, Altium ghi đè file menu nên nút sẽ bị mất."));
     }
 
     void ChangeAll(Func<string, string> change)
@@ -56,7 +56,7 @@ public sealed class AltiumMenu(string altiumData, Func<bool> altiumRunning)
         var changes = Files.Select(f =>
         {
             var old = File.Exists(f) ? File.ReadAllBytes(f) : [];
-            if (old.Length > 1 && old[0] + old[1] == 0xFF + 0xFE) throw new PartException("File menu của Altium có định dạng chưa hỗ trợ:\n" + f);
+            if (old.Length > 1 && old[0] + old[1] == 0xFF + 0xFE) throw new PartException(T("Altium's menu file has an unsupported format:\n", "File menu của Altium có định dạng chưa hỗ trợ:\n") + f);
             return (File: f, Old: Raw.GetString(old), New: change(Raw.GetString(old)));
         }).Where(c => c.Old != c.New).ToList();
         foreach (var c in changes)

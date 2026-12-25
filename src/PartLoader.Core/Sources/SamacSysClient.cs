@@ -36,25 +36,25 @@ public sealed class SamacSysClient : IDisposable
 
     /// <summary>The partner name becomes part of the host that receives the password, so only plain names are accepted.</summary>
     static string Host(string partner) => Regex.IsMatch(partner, "^[A-Za-z0-9-]{1,40}$")
-        ? $"https://{partner}.componentsearchengine.com/" : throw new PartException("Tên nhà cung cấp không hợp lệ: " + partner);
+        ? $"https://{partner}.componentsearchengine.com/" : throw new PartException(T("Invalid supplier name: ", "Tên nhà cung cấp không hợp lệ: ") + partner);
 
     async Task<byte[]> Get(string url, bool signedIn, CancellationToken cancel)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         if (signedIn)
         {
-            if (!HasAccount) throw new PartException("Hãy nhập tài khoản SamacSys trong phần Cài đặt.");
+            if (!HasAccount) throw new PartException(T("Enter your SamacSys account in Settings first.", "Hãy nhập tài khoản SamacSys trong phần Cài đặt."));
             request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(email + ":" + password)));
         }
         try
         {
             using var reply = await http.SendAsync(request, cancel).ConfigureAwait(false);
-            if (reply.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw new PartException("SamacSys không chấp nhận email hoặc mật khẩu.");
-            if (!reply.IsSuccessStatusCode) throw new PartException($"Máy chủ SamacSys báo lỗi {(int)reply.StatusCode}.");
+            if (reply.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw new PartException(T("SamacSys did not accept the email or password.", "SamacSys không chấp nhận email hoặc mật khẩu."));
+            if (!reply.IsSuccessStatusCode) throw new PartException(T($"The SamacSys server reported error {(int)reply.StatusCode}.", $"Máy chủ SamacSys báo lỗi {(int)reply.StatusCode}."));
             return await reply.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
         }
-        catch (HttpRequestException e) { throw new PartException("Không kết nối được tới SamacSys. Hãy kiểm tra mạng hoặc proxy.", e); }
-        catch (OperationCanceledException e) when (!cancel.IsCancellationRequested) { throw new PartException("SamacSys không trả lời kịp. Hãy thử lại.", e); }
+        catch (HttpRequestException e) { throw new PartException(T("Could not connect to SamacSys. Check the network or the proxy.", "Không kết nối được tới SamacSys. Hãy kiểm tra mạng hoặc proxy."), e); }
+        catch (OperationCanceledException e) when (!cancel.IsCancellationRequested) { throw new PartException(T("SamacSys did not answer in time. Try again.", "SamacSys không trả lời kịp. Hãy thử lại."), e); }
     }
 
     async Task<string> GetText(string url, CancellationToken cancel) => Encoding.UTF8.GetString(await Get(url, true, cancel).ConfigureAwait(false)).TrimStart('\uFEFF');
@@ -62,7 +62,7 @@ public sealed class SamacSysClient : IDisposable
     /// <summary>Fails with a message for the user when the account is not accepted.</summary>
     public async Task CheckAccount(CancellationToken cancel = default)
     {
-        if ((await GetText(Host(DefaultPartner) + "ga/auth.txt", cancel).ConfigureAwait(false)).Trim() != "OK") throw new PartException("SamacSys không chấp nhận email hoặc mật khẩu.");
+        if ((await GetText(Host(DefaultPartner) + "ga/auth.txt", cancel).ConfigureAwait(false)).Trim() != "OK") throw new PartException(T("SamacSys did not accept the email or password.", "SamacSys không chấp nhận email hoặc mật khẩu."));
     }
 
     public async Task<List<SamacSysPart>> Search(string keywords, string partner = DefaultPartner, CancellationToken cancel = default)
@@ -75,7 +75,7 @@ public sealed class SamacSysClient : IDisposable
     {
         object? root;
         try { root = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(json); }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { throw new PartException("Không hiểu kết quả tìm kiếm của SamacSys.", e); }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { throw new PartException(T("The search results from SamacSys could not be understood.", "Không hiểu kết quả tìm kiếm của SamacSys."), e); }
         var result = new List<SamacSysPart>();
         // Without results the server sends an empty list where the parts would be.
         if (root is not Dictionary<string, object> r || !r.TryGetValue("Parts", out var p) || p is not Dictionary<string, object> parts) return result;
@@ -96,16 +96,16 @@ public sealed class SamacSysClient : IDisposable
     public async Task<PartFiles> Download(SamacSysPart part, bool altiumStyle, CancellationToken cancel = default)
     {
         var text = await GetText(ModelUrl(part) + (altiumStyle ? "&ver=2" : ""), cancel).ConfigureAwait(false);
-        if (text.Trim() == "") throw new PartException("Máy chủ không gửi dữ liệu cho linh kiện này. Hãy thử lại.");
-        if (text.Contains("not released") || text.Contains("not yet complete")) throw new PartException("Linh kiện này chưa có symbol và footprint. Bạn có thể yêu cầu SamacSys vẽ trên trang của linh kiện.");
-        if (Regex.IsMatch(text, @"^\s*Error")) throw new PartException("SamacSys báo: " + text.Trim());
+        if (text.Trim() == "") throw new PartException(T("The server sent no data for this part. Try again.", "Máy chủ không gửi dữ liệu cho linh kiện này. Hãy thử lại."));
+        if (text.Contains("not released") || text.Contains("not yet complete")) throw new PartException(T("This part has no symbol and footprint yet. You can ask SamacSys to draw it on the part's page.", "Linh kiện này chưa có symbol và footprint. Bạn có thể yêu cầu SamacSys vẽ trên trang của linh kiện."));
+        if (Regex.IsMatch(text, @"^\s*Error")) throw new PartException(T("SamacSys reported: ", "SamacSys báo: ") + text.Trim());
 
         var drawing = SamacSysDrawing.Parse(text);
         byte[]? step = null;
         if (drawing is { Model: { } model, Footprint: { } footprint })
         {
             step = await DownloadStep(part, cancel).ConfigureAwait(false);
-            if (!Encoding.ASCII.GetString(step, 0, Math.Min(step.Length, 200)).Contains("ISO-10303")) throw new PartException("Mô hình 3D tải về không đúng định dạng STEP. Hãy thử lại.");
+            if (!Encoding.ASCII.GetString(step, 0, Math.Min(step.Length, 200)).Contains("ISO-10303")) throw new PartException(T("The downloaded 3D model is not in STEP format. Try again.", "Mô hình 3D tải về không đúng định dạng STEP. Hãy thử lại."));
             footprint.Model = model with { Step = step };
         }
         return new PartFiles(drawing.Name != "" ? drawing.Name : part.PartNumber, "SamacSys",
@@ -121,7 +121,7 @@ public sealed class SamacSysClient : IDisposable
     public Task<byte[]> FootprintImage(SamacSysPart part, CancellationToken cancel) => Get($"{Host(DefaultPartner)}footprint.php?partID={Uri.EscapeDataString(part.Id)}", false, cancel);
     public async Task<byte[]> ModelImage(SamacSysPart part, CancellationToken cancel)
     {
-        if (!Uri.TryCreate(part.Image3D, UriKind.Absolute, out var url) || url.Scheme is not ("https" or "http")) throw new PartException("Không có ảnh 3D.");
+        if (!Uri.TryCreate(part.Image3D, UriKind.Absolute, out var url) || url.Scheme is not ("https" or "http")) throw new PartException(T("No 3D picture.", "Không có ảnh 3D."));
         return await Get(url.AbsoluteUri, false, cancel).ConfigureAwait(false);
     }
 

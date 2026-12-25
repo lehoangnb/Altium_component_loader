@@ -15,6 +15,11 @@ public sealed record OldPart(string Name, string Manufacturer, string Descriptio
 /// </summary>
 public static class OldLibrary
 {
+    /// <summary>The source of a part whose loader is not known. Libraries keep this very text; <see cref="SourceName"/> is for the user.</summary>
+    const string Unknown = "Thư viện cũ";
+
+    public static string SourceName(string source) => source == Unknown ? T("Old library", Unknown) : source;
+
     /// <summary>Those of these folders, and of the places where the loaders are installed by default, that have libraries.</summary>
     /// <param name="scriptFolders">See <see cref="Bridge.AltiumMenu.ScriptFolders"/>.</param>
     public static List<string> Find(IEnumerable<string> scriptFolders)
@@ -72,7 +77,7 @@ public static class OldLibrary
     {
         string? Parameter(string key) => symbol.Parameters.Where(p => p.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Select(p => p.Value.Trim()).FirstOrDefault();
         if (Parameter("Manufacturer_Name") is { } samacSys) return (samacSys, "SamacSys");
-        if (Parameter("MF") is not { } maker) return (Parameter("Manufacturer") ?? "", "Thư viện cũ");
+        if (Parameter("MF") is not { } maker) return (Parameter("Manufacturer") ?? "", Unknown);
         // Some versions of the plugin wrote {'manufacturer': u'Taiwan Semiconductor'}.
         var inner = Regex.Match(maker, @"^\{.*'manufacturer':\s*u?['""](.*)['""]\s*\}$");
         return (inner.Success ? inner.Groups[1].Value : maker == "None" ? "" : maker, "SnapEDA");

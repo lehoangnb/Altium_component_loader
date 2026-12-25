@@ -13,6 +13,17 @@ static class Ui
     /// <param name="icon">A character of Segoe MDL2 Assets, the icon font that every Windows from 10 on has.</param>
     public static Button Button(char icon, string text) => new() { Text = text, Image = Icon(icon), TextImageRelation = TextImageRelation.ImageBeforeText, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new(8, 2, 8, 2), Margin = new(3), UseVisualStyleBackColor = true };
 
+    /// <summary>Each language in its own words, so that everyone finds theirs.</summary>
+    public static ComboBox LanguageBox()
+    {
+        var box = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160, Margin = new(3, 5, 3, 3), AccessibleName = "Language / Ngôn ngữ" };
+        box.Items.AddRange(["English", "Tiếng Việt"]);
+        box.SelectedIndex = Texts.Language == Texts.Vietnamese ? 1 : 0;
+        return box;
+    }
+
+    public static string ChosenLanguage(ComboBox box) => box.SelectedIndex == 1 ? Texts.Vietnamese : Texts.English;
+
     static Bitmap Icon(char icon)
     {
         using var screen = Graphics.FromHwnd(IntPtr.Zero);
