@@ -1,0 +1,399 @@
+using System.Drawing;
+using PartLoader.Core;
+using PartLoader.Core.Altium;
+using PartLoader.Core.Bridge;
+using PartLoader.Core.Sources;
+
+namespace PartLoader.App;
+
+/// <summary>
+/// The main window: results of the SamacSys or EasyEDA search, the user's library and the SnapEDA site in one tab each,
+/// and a preview of the selected part. Rows carry their FoundPart or StoredPart in Tag.
+/// </summary>
+sealed class MainForm : Form
+{
+    readonly string settingsFile;
+    readonly Settings settings;
+    readonly AltiumBridge bridge = new(Path.Combine(Application.StartupPath, "altium"), Application.ExecutablePath);
+    SamacSysClient samacSys;
+    EasyEdaClient easyEda;
+    PartStore store;
+    DownloadWatcher? watcher; // only used where the built-in browser is missing
+    CancellationTokenSource? preview;
+    bool busy;
+
+    readonly TextBox query = new() { Dock = DockStyle.Fill, Margin = new(3, 5, 3, 3) };
+    readonly Button searchSamacSys = Ui.Button("Tìm trên SamacSys"), searchEasyEda = Ui.Button("Tìm trên EasyEDA"), searchSnapEda = Ui.Button("Tìm trên SnapEDA"), openFile = Ui.Button("Mở file tải về…"), options = Ui.Button("Cài đặt…");
+    readonly TabControl tabs = new() { Dock = DockStyle.Fill };
+    readonly ListView results = List("Mã linh kiện", "Hãng", "Mô tả", "Có sẵn"), stored = List("Mã linh kiện", "Hãng", "Mô tả", "Nguồn");
+    readonly DrawingView symbol = NewView(), footprint = NewView(), model = NewView();
+    readonly Button place = Ui.Button("Đặt vào schematic"), save = Ui.Button("Chỉ lưu"), step = Ui.Button("Tải mô hình 3D…"), view3D = Ui.Button("Xem 3D"), page = Ui.Button("Trang linh kiện"), folder = Ui.Button("Mở thư mục");
+    readonly SnapEdaView snapEda;
+    // EasyEDA's notice asks for its name and both pages wherever its library is shown, and only clears commercial use inside EasyEDA.
+    readonly LinkLabel credit = new()
+    {
+        Dock = DockStyle.Bottom, AutoSize = false, Height = 40, Padding = new(4), Visible = false,
+        Text = $"Nguồn: {EasyEdaClient.Credit}, {EasyEdaClient.ChinesePage} và {EasyEdaClient.HomePage}. Giấy phép chỉ nêu rõ quyền dùng thương mại khi thiết kế trong EasyEDA; bản quyền thuộc JLCEDA/EasyEDA.",
+    };
+    readonly TableLayoutPanel middle = new() { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new(8, 0, 4, 0) };
+    readonly ToolStripStatusLabel status = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
+
+    public MainForm(string settingsFile)
+    {
+        this.settingsFile = settingsFile;
+        settings = Settings.Load(settingsFile);
+        (samacSys, easyEda, store) = Connect();
+        snapEda = new SnapEdaView(Path.Combine(Path.GetDirectoryName(settingsFile)!, "Browser")) { Dock = DockStyle.Fill };
+
+        Text = "PartLoader"; Font = Ui.Font; AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new(96, 96);
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        ClientSize = new(1040, 640); MinimumSize = new(820, 520); StartPosition = FormStartPosition.CenterScreen; AllowDrop = true;
+
+        var top = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 6, Padding = new(8, 8, 8, 4) };
+        top.ColumnStyles.Add(new(SizeType.Percent, 100));
+        top.Controls.AddRange([query, searchSamacSys, searchEasyEda, searchSnapEda, openFile, options]);
+
+        var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new(0, 22, 4, 0) };
+        foreach (var (v, share) in new[] { (symbol, 36), (footprint, 36), (model, 28) }) { right.RowStyles.Add(new(SizeType.Percent, share)); right.Controls.Add(v); }
+        tabs.TabPages.Add("Kết quả tìm kiếm"); tabs.TabPages.Add("Thư viện của tôi"); tabs.TabPages.Add("SnapEDA");
+        foreach (var page in new[] { EasyEdaClient.ChinesePage, EasyEdaClient.HomePage }) credit.Links.Add(credit.Text.IndexOf(page, StringComparison.Ordinal), page.Length, page);
+        credit.LinkClicked += (_, e) => Ui.Try(this, () => Ui.Open((string)e.Link.LinkData));
+        tabs.TabPages[0].Controls.Add(results); tabs.TabPages[0].Controls.Add(credit); tabs.TabPages[1].Controls.Add(stored); tabs.TabPages[2].Controls.Add(snapEda);
+        middle.ColumnStyles.Add(new(SizeType.Percent, 68)); middle.ColumnStyles.Add(new(SizeType.Percent, 32));
+        middle.Controls.Add(tabs); middle.Controls.Add(right);
+
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new(8, 4, 8, 4) };
+        place.Font = new(Font, FontStyle.Bold);
+        actions.Controls.AddRange([place, save, step, view3D, page, folder]);
+        var bar = new StatusStrip(); bar.Items.Add(status);
+        Controls.AddRange([middle, actions, top, bar]);
+
+        AcceptButton = searchSamacSys;
+        searchSamacSys.Click += async (_, _) => await Run(Search);
+        searchEasyEda.Click += async (_, _) => await Run(async () => { if (query.Text.Trim() is { Length: > 0 } text) await SearchEasyEda(text); });
+        searchSnapEda.Click += async (_, _) => await Run(() => SearchSnapEda());
+        snapEda.Message += Say;
+        snapEda.Downloaded += async file => await ImportDownload(file, true);
+        openFile.Click += async (_, _) => { using var d = new OpenFileDialog { Filter = LibraryFile.DialogFilter, InitialDirectory = settings.DownloadsFolder }; if (d.ShowDialog(this) == DialogResult.OK) await Run(() => Import(d.FileName)); };
+        options.Click += (_, _) => ChangeSettings();
+        results.SelectedIndexChanged += async (_, _) => await ShowSelected();
+        stored.SelectedIndexChanged += async (_, _) => await ShowSelected();
+        tabs.SelectedIndexChanged += async (_, _) => await ShowSelected();
+        results.ItemActivate += async (_, _) => { if (place.Enabled) await Run(PlaceSelected); };
+        stored.ItemActivate += async (_, _) => { if (place.Enabled) await Run(PlaceSelected); };
+        place.Click += async (_, _) => await Run(PlaceSelected);
+        save.Click += async (_, _) => await Run(async () => ShowStored(await Download((FoundPart)Selected!)));
+        step.Click += async (_, _) => await Run(SaveStep);
+        view3D.Click += (_, _) => Ui.Try(this, () => Ui.Open(SamacSysClient.View3DPage((SamacSysPart)Selected!)));
+        page.Click += (_, _) => Ui.Try(this, () => Ui.Open(((FoundPart)Selected!).Page));
+        folder.Click += (_, _) => Ui.Try(this, () => { Directory.CreateDirectory(store.Root); Ui.Open(store.Root); });
+        DragEnter += (_, e) => e.Effect = Dropped(e) != null ? DragDropEffects.Copy : DragDropEffects.None;
+        DragDrop += async (_, e) => { if (Dropped(e) is { } file) await Run(() => Import(file)); };
+        Shown += async (_, _) =>
+        {
+            var news = OpenLibrary();
+            await ShowSelected();
+            query.Focus();
+            Say(news != "" ? news : samacSys.HasAccount ? "Nhập mã linh kiện rồi bấm Enter." : "Nhập tài khoản SamacSys trong Cài đặt để tìm trên SamacSys. EasyEDA và SnapEDA không cần bước này.");
+        };
+    }
+
+    static ListView List(params string[] columns)
+    {
+        var l = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false, ShowItemToolTips = true, BorderStyle = BorderStyle.None };
+        foreach (var (c, w) in columns.Zip(new[] { 170, 130, 270, 90 }, (c, w) => (c, w))) l.Columns.Add(c, w);
+        return l;
+    }
+
+    static DrawingView NewView() => new() { Dock = DockStyle.Fill, Margin = new(4) };
+
+    (SamacSysClient, EasyEdaClient, PartStore) Connect()
+    {
+        System.Net.IWebProxy? proxy = null;
+        try { proxy = settings.CreateProxy(); } catch (PartException) { } // a damaged setting; the settings window reports it
+        return (new(settings.Email, settings.Password, proxy), new(proxy), new(settings.LibraryFolder));
+    }
+
+    public void ComeToFront()
+    {
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Activate();
+        query.Focus();
+        query.SelectAll();
+    }
+
+    void Say(string text) => status.Text = text;
+
+    /// <summary>The selected FoundPart or StoredPart of the visible tab.</summary>
+    object? Selected => (tabs.SelectedIndex switch { 0 => results, 1 => stored, _ => null })?.SelectedItems.Cast<ListViewItem>().FirstOrDefault()?.Tag;
+
+    /// <summary>Runs one job at a time and shows its error, if any.</summary>
+    async Task Run(Func<Task> job)
+    {
+        if (busy) return;
+        busy = true; UseWaitCursor = true; UpdateButtons();
+        try { await job(); }
+        catch (Exception e) when (Ui.IsExpected(e)) { Say(e.Message.Replace("\n", " ")); Ui.Warn(this, e.Message); }
+        finally { busy = false; UseWaitCursor = false; UpdateButtons(); }
+    }
+
+    void UpdateButtons()
+    {
+        var found = Selected as FoundPart; var part = Selected as StoredPart;
+        searchSamacSys.Enabled = searchEasyEda.Enabled = searchSnapEda.Enabled = openFile.Enabled = options.Enabled = !busy;
+        place.Enabled = !busy && (found is { HasModels: true } || part is { Symbol: not "" });
+        save.Enabled = !busy && found is { HasModels: true };
+        step.Enabled = !busy && found is { Has3D: true };
+        view3D.Enabled = found is SamacSysPart { Has3D: true };
+        page.Enabled = found is { Page: not "" };
+        page.Text = found is SamacSysPart { HasModels: false } ? "Yêu cầu vẽ linh kiện" : "Trang linh kiện";
+        save.Visible = step.Visible = view3D.Visible = page.Visible = tabs.SelectedIndex == 0;
+        place.Visible = tabs.SelectedIndex != 2;
+        folder.Visible = tabs.SelectedIndex == 1;
+        // The site needs the room, and there is nothing to preview.
+        middle.ColumnStyles[1].Width = tabs.SelectedIndex == 2 ? 0 : 32;
+    }
+
+    async Task Search()
+    {
+        var text = query.Text.Trim();
+        if (text == "") return;
+        if (!samacSys.HasAccount) throw new PartException("Hãy nhập tài khoản SamacSys trong phần Cài đặt.");
+        Say("Đang tìm " + text + "…");
+        var parts = await samacSys.Search(text);
+        ShowResults(parts);
+        if (parts.Any(p => p.HasModels)) { Say($"Tìm thấy {parts.Count} linh kiện."); return; }
+        var reason = parts.Count == 0 ? $"SamacSys không có “{text}”. " : $"SamacSys có “{text}” nhưng chưa có symbol và footprint. ";
+        // EasyEDA gives the part at once, while SnapEDA needs its own download steps. Similar parts do not count.
+        try { if (await SearchEasyEda(text, reason)) return; }
+        catch (PartException) { }
+        await SearchSnapEda(reason);
+    }
+
+    /// <param name="reason">Given when the user did not ask for EasyEDA. Only a part of that very name is then shown.</param>
+    async Task<bool> SearchEasyEda(string text, string? reason = null)
+    {
+        Say(reason + $"Đang tìm {text} trên EasyEDA…");
+        var parts = await easyEda.Search(text);
+        if (reason != null) parts = parts.Where(p => p.HasModels && EasyEdaClient.IsWanted(p, text)).ToList();
+        if (reason != null && parts.Count == 0) return false;
+        ShowResults(parts);
+        Say(reason + (parts.Count == 0 ? $"EasyEDA không có “{text}”." : $"Tìm thấy {parts.Count} linh kiện trên EasyEDA."));
+        return true;
+    }
+
+    void ShowResults(IReadOnlyList<FoundPart> parts)
+    {
+        credit.Visible = parts.Any(p => p is EasyEdaPart);
+        results.Items.Clear();
+        results.Items.AddRange(parts.Select(p => new ListViewItem([p.PartNumber, p.Manufacturer, p.Description, !p.HasModels ? "chưa có" : p.Has3D ? "symbol, 3D" : "symbol"]) { Tag = p, ToolTipText = p.Description, ForeColor = p.HasModels ? SystemColors.WindowText : SystemColors.GrayText }).ToArray());
+        tabs.SelectedIndex = 0;
+        if (results.Items.Count > 0) { results.Items[0].Selected = true; results.Focus(); }
+        UpdateButtons();
+    }
+
+    /// <param name="reason">Shown first when the user did not ask for SnapEDA.</param>
+    async Task SearchSnapEda(string reason = "")
+    {
+        var url = SnapEda.SearchPage(query.Text.Trim());
+        tabs.SelectedIndex = 2;
+        try
+        {
+            await snapEda.Open(url);
+            Say(reason + "Trên SnapEDA: chọn linh kiện, bấm Download rồi chọn Altium. File tải về tự vào thư viện.");
+        }
+        catch (Microsoft.Web.WebView2.Core.WebView2RuntimeNotFoundException)
+        {
+            // Watching starts here, so that unrelated downloads are left alone until SnapEDA is used.
+            if (watcher == null)
+            {
+                watcher = new DownloadWatcher(settings.DownloadsFolder);
+                watcher.Found += file => { try { BeginInvoke(new Action(async () => await ImportDownload(file, false))); } catch (InvalidOperationException) { } };
+            }
+            Ui.Open(url);
+            Say(reason + "Tải định dạng Altium từ SnapEDA trong trình duyệt. File tải về tự vào thư viện.");
+        }
+    }
+
+    /// <param name="ours">True for a file in a temporary folder made for it, which is then removed.</param>
+    async Task ImportDownload(string file, bool ours)
+    {
+        while (busy) { await Task.Delay(200); if (IsDisposed) return; }
+        await Run(async () =>
+        {
+            try { await Import(file); if (ours && snapEda.PlaceAtOnce && Selected is StoredPart { Symbol: not "" }) await PlaceSelected(); }
+            finally { if (ours) try { Directory.Delete(Path.GetDirectoryName(file)!, true); } catch (IOException) { } }
+        });
+    }
+
+    static string? Dropped(DragEventArgs e) => (e.Data.GetData(DataFormats.FileDrop) as string[])?.FirstOrDefault(f => Path.GetExtension(f).ToLowerInvariant() is ".zip" or ".intlib" or ".schlib" or ".pcblib" or ".epw");
+
+    /// <summary>Adds a downloaded file. SamacSys files only name the part, which is then fetched from their server.</summary>
+    async Task Import(string file)
+    {
+        Say("Đang đọc " + Path.GetFileName(file) + "…");
+        if (await Task.Run(() => LibraryFile.ReadTicket(file)) is { } ticket)
+        {
+            if (ticket.PartId != null) ShowStored(await Download(new SamacSysPart(ticket.PartId, "", "", "", true, true, "", ticket.Partner)));
+            else if (ticket.PartNumber != null)
+            {
+                if (!samacSys.HasAccount) throw new PartException("Hãy nhập tài khoản SamacSys trong phần Cài đặt.");
+                query.Text = ticket.PartNumber;
+                ShowResults(await samacSys.Search(ticket.PartNumber, ticket.Partner));
+                Say("Chọn linh kiện cần lấy.");
+            }
+            else throw new PartException("File .epw không cho biết linh kiện nào.");
+            return;
+        }
+        ShowStored(await Store(await Task.Run(() => LibraryFile.Read(file))));
+    }
+
+    async Task<StoredPart> Download(FoundPart part)
+    {
+        Say("Đang tải " + (part.PartNumber != "" ? part.PartNumber : "linh kiện") + "…");
+        return await Store(await Task.Run(() => part is EasyEdaPart e ? easyEda.Download(e) : samacSys.Download((SamacSysPart)part, settings.AltiumStyle)));
+    }
+
+    /// <summary>Puts the part in the library. The user decides when another part of that name is there already.</summary>
+    async Task<StoredPart> Store(PartFiles files)
+    {
+        var old = await Task.Run(() => store.Find(files));
+        if (old != null && old.ContentId != files.ContentId && MessageBox.Show(this,
+            $"“{files.Name}” đã có trong thư viện, nhưng khác với bản vừa tải.\n\nCó: dùng bản đang có.\nKhông: thêm bản vừa tải thành một linh kiện khác tên.",
+            Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+        {
+            Say($"Dùng {old.Name} đang có trong thư viện.");
+            return old;
+        }
+        var part = await Task.Run(() => store.Save(files));
+        FillStored(null);
+        Say($"{(part.Symbol != "" ? part.Symbol : part.Name)} đã có trong {store.Root}." + (part.Footprint != "" ? "" : " Không có footprint.")
+            + (files.Warnings.Count > 0 ? " " + string.Join(" ", files.Warnings.Distinct()) : ""));
+        return part;
+    }
+
+    async Task PlaceSelected()
+    {
+        var part = Selected as StoredPart;
+        if (Selected is FoundPart found)
+            // A part taken before is placed from the library, with whatever the user has changed in it.
+            part = store.List().FirstOrDefault(p => p.Symbol != "" && p.Source == found.Source && p.Name == found.PartNumber && p.Manufacturer == found.Manufacturer) ?? await Download(found);
+        bridge.Place(part!.Symbol, store.SchLibPath);
+        Say($"Bấm vào schematic để đặt {part.Name}. Phím Space xoay, Esc kết thúc.");
+    }
+
+    async Task SaveStep()
+    {
+        var part = (FoundPart)Selected!;
+        using var d = new SaveFileDialog { Filter = "Mô hình 3D (*.stp)|*.stp", FileName = string.Concat(part.PartNumber.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)) + ".stp" };
+        if (d.ShowDialog(this) != DialogResult.OK) return;
+        Say("Đang tải mô hình 3D…");
+        File.WriteAllBytes(d.FileName, await (part is EasyEdaPart e ? easyEda.DownloadStep(e) : samacSys.DownloadStep((SamacSysPart)part)));
+        Say("Đã lưu " + d.FileName);
+    }
+
+    void ShowStored(StoredPart part) { FillStored(part); tabs.SelectedIndex = 1; stored.Focus(); }
+
+    void FillStored(StoredPart? select)
+    {
+        select ??= stored.SelectedItems.Cast<ListViewItem>().FirstOrDefault()?.Tag as StoredPart;
+        stored.BeginUpdate();
+        stored.Items.Clear();
+        foreach (var p in store.List())
+        {
+            var item = stored.Items.Add(new ListViewItem([p.Symbol != "" ? p.Symbol : p.Footprint, p.Manufacturer, p.Description, p.Source]) { Tag = p, ToolTipText = p.Description });
+            if (select != null && p.Symbol == select.Symbol && p.Footprint == select.Footprint) { item.Selected = true; item.EnsureVisible(); }
+        }
+        stored.EndUpdate();
+        UpdateButtons();
+    }
+
+    async Task ShowSelected()
+    {
+        UpdateButtons();
+        preview?.Cancel();
+        var cancel = (preview = new()).Token;
+        switch (Selected)
+        {
+            case StoredPart p: ShowFiles(p); break;
+            case SamacSysPart { HasModels: true } p:
+                foreach (var v in new[] { symbol, footprint, model }) v.Show("Đang tải…");
+                await Task.WhenAll(
+                    ShowPicture(symbol, samacSys.SymbolImage(p, cancel), "Không có ảnh symbol", cancel),
+                    ShowPicture(footprint, samacSys.FootprintImage(p, cancel), "Không có ảnh footprint", cancel),
+                    p.Has3D ? ShowPicture(model, samacSys.ModelImage(p, cancel), "Không có ảnh 3D", cancel) : ShowText(model, "Không có mô hình 3D"));
+                break;
+            case EasyEdaPart { HasModels: true } p:
+                foreach (var v in new[] { symbol, footprint, model }) v.Show("Đang tải…");
+                // The server does not take many requests, so rows that are only passed over are not asked for.
+                try { await Task.Delay(600, cancel); } catch (OperationCanceledException) { break; }
+                await Task.WhenAll(ShowDrawing(p, cancel), ShowPicture(model, easyEda.Photo(p, cancel), "Không có ảnh", cancel));
+                break;
+            case FoundPart:
+                symbol.Show("Chưa có symbol và footprint"); footprint.Show(null); model.Show(null); break;
+            default:
+                symbol.Show("Symbol"); footprint.Show("Footprint"); model.Show("Mô hình 3D"); break;
+        }
+    }
+
+    async Task ShowDrawing(EasyEdaPart part, CancellationToken cancel)
+    {
+        object? s, f;
+        try { var d = await easyEda.Drawing(part, cancel); (s, f) = (d.Symbol, d.Footprint as object ?? "Không có footprint"); }
+        catch (Exception e) when (e is PartException or OperationCanceledException) { (s, f) = (e.Message, null); }
+        if (cancel.IsCancellationRequested) return;
+        symbol.Show(s); footprint.Show(f);
+    }
+
+    static Task ShowText(DrawingView view, string text) { view.Show(text); return Task.CompletedTask; }
+
+    static async Task ShowPicture(DrawingView view, Task<byte[]> download, string missing, CancellationToken cancel)
+    {
+        object shown;
+        try { using var stream = new MemoryStream(await download); using var image = Image.FromStream(stream); shown = new Bitmap(image); }
+        catch (Exception e) when (e is PartException or ArgumentException or OperationCanceledException) { shown = missing; }
+        if (!cancel.IsCancellationRequested) view.Show(shown);
+    }
+
+    void ShowFiles(StoredPart part)
+    {
+        T? Read<T>(string file, Func<byte[], List<T>> read, Func<T, bool> wanted) where T : class
+        {
+            try { return File.Exists(file) ? read(File.ReadAllBytes(file)).FirstOrDefault(wanted) : null; }
+            catch (Exception e) when (Ui.IsExpected(e)) { return null; }
+        }
+        var s = Read(store.SchLibPath, SchLib.Read, x => x.Name == part.Symbol);
+        var f = Read(store.PcbLibPath, PcbLib.Read, x => x.Name.Equals(part.Footprint, StringComparison.OrdinalIgnoreCase));
+        symbol.Show(s as object ?? "Không có symbol");
+        footprint.Show(f as object ?? "Không có footprint");
+        model.Show(f is { Has3D: true } ? "Footprint có kèm mô hình 3D.\nXem trong Altium bằng phím 3." : "Không có mô hình 3D");
+    }
+
+    void ChangeSettings()
+    {
+        using var form = new SettingsForm(settings, bridge);
+        if (form.ShowDialog(this) != DialogResult.OK) return;
+        Ui.Try(this, () => settings.Save(settingsFile));
+        samacSys.Dispose(); easyEda.Dispose();
+        (samacSys, easyEda, store) = Connect();
+        watcher?.Dispose(); watcher = null; // starts again, in the right folder, with the next SnapEDA search
+        var news = OpenLibrary();
+        Say("Đã lưu cài đặt. " + news);
+    }
+
+    /// <summary>Returns what the user should know about changes to the library, or an empty text.</summary>
+    string OpenLibrary()
+    {
+        var (adopted, repaired) = (0, false);
+        Ui.Try(this, () => { adopted = store.AdoptFolders(); FillStored(null); });
+        Ui.Try(this, () => repaired = store.Repair());
+        return (adopted > 0 ? $"Đã gộp {adopted} linh kiện đã lưu trước đây vào thư viện chung trong {store.Root}. Các thư mục cũ vẫn còn. " : "")
+            + (repaired ? "Đã sửa mô hình 3D trong thư viện. Với linh kiện đã đặt lên PCB, hãy dùng Tools > Update From PCB Libraries." : "");
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { preview?.Cancel(); watcher?.Dispose(); samacSys?.Dispose(); easyEda?.Dispose(); }
+        base.Dispose(disposing);
+    }
+}

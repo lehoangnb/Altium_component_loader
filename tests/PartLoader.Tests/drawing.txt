@@ -1,0 +1,28 @@
+TEST-IC/8
+CreateFootprintInLib, SOIC127P600X175-8N, SO8, narrow
+CreateRectangularSMD, -2.7, 1.905, 1.5, 0.6, 0, 1, False, 0
+CreateRoundedRectangularSMD, -2.7, 0.635, 1.5, 0.6, 0, 2, False, 0
+CreateRectangularSMD, 2.7, 1.905, 0.6, 1.5, 0, 3, False, 90
+CreateRoundedPTH, 0, -4, 1.6, 1.6, 0.9, 4, True, 0
+CreateRectangularPTH, 2.54, -4, 1.6, 2, 0.9, 5, True, 0
+CreateRoundedPTH, 6, 0, 3, 3, 3, MH1, False, 0
+CreateCourtyardLine, -4, 3, 4, 3, 0.05
+CreateAssemblyLine, -2, 2.5, 2, 2.5, 0.1
+CreateAssemblyLine, 2, 2.5, 2, -2.5, 0.1
+CreateAssemblyLine, 2, -2.5, -2, -2.5, 0.1
+CreateSilkscreenLine, -1.6, 2.5, 1.6, 2.5, 0.2
+CreateSilkscreenCircle, -3.2, 2.6, 0.1, 0.2
+CreateSilkscreenArc, 0, 2.5, 0.5, 180, 360, 0.2
+AssignSTEPmodel, box.stp, 0, 0, 0, 0, 0, 0
+CreateComponentInLib, TEST-IC/8, Op amp, dual, IC
+CreateLeftPin, 0, 0, 1, OUT, A, 200, 4, 1
+CreateLeftPin, 0, -100, 2, IN-, 200, 0, 1
+CreateRightPin, 800, 0, 3, VCC, 200, 7, 1
+CreateTopPin, 400, 100, 4, EP, 200, 4, 0
+CreateBottomPin, 400, -200, 5, GND, 200, 7, 1
+DrawRectangle, 0, 100, 800, -200, 10
+DrawLine2, 200, 0, 325, -50, 6
+DrawArc2, 400, 0, 2.3, 177.7, 50, 6
+AddParameter, Height, 1.75 mm
+AddParameter, Datasheet Link, https://example.com/a?b=1
+AssignFootprint, SOIC127P600X175-8N, (1:1),(2:2),(3:3),(4:4),(5:5)

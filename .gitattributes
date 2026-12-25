@@ -1,0 +1,4 @@
+* text=auto
+*.PcbLib binary
+*.IntLib binary
+altium/* text eol=crlf
