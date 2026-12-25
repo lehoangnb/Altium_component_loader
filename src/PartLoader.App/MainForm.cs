@@ -29,7 +29,8 @@ sealed class MainForm : Form
     readonly TabControl tabs = new() { Dock = DockStyle.Fill };
     readonly ListView results = List("Mã linh kiện", "Hãng", "Mô tả", "Có sẵn"), stored = List("Mã linh kiện", "Hãng", "Mô tả", "Nguồn");
     readonly DrawingView symbol = NewView(), footprint = NewView(), model = NewView();
-    readonly Button place = Ui.Button('\uE710', "Đặt vào schematic"), save = Ui.Button('\uE74E', "Chỉ lưu"), step = Ui.Button('\uE896', "Tải mô hình 3D…"), view3D = Ui.Button('\uF158', "Xem 3D"), page = Ui.Button('\uE774', "Trang linh kiện"), folder = Ui.Button('\uED25', "Mở thư mục");
+    readonly Button place = Ui.Button('\uE710', "Đặt vào schematic"), save = Ui.Button('\uE74E', "Chỉ lưu"), step = Ui.Button('\uE896', "Tải mô hình 3D…"), view3D = Ui.Button('\uF158', "Xem 3D"), page = Ui.Button('\uE774', "Trang linh kiện"), folder = Ui.Button('\uED25', "Mở thư mục"),
+        remove = Ui.Button('\uE74D', "Xóa…"), import = Ui.Button('\uE8B5', "Nhập thư viện cũ…");
     readonly SnapEdaView snapEda;
     // EasyEDA's notice asks for its name and both pages wherever its library is shown, and only clears commercial use inside EasyEDA.
     readonly LinkLabel credit = new()
@@ -68,9 +69,11 @@ sealed class MainForm : Form
 
         var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new(8, 4, 8, 4) };
         place.Font = new(Font, FontStyle.Bold);
-        actions.Controls.AddRange([place, save, step, view3D, page, folder]);
+        actions.Controls.AddRange([place, save, step, view3D, page, remove, import, folder]);
         var bar = new StatusStrip(); bar.Items.Add(status);
         Controls.AddRange([middle, actions, top, bar]);
+
+        stored.MultiSelect = true; // to remove many at once
 
         AcceptButton = search;
         search.Click += async (_, _) => await Run(SearchChosen);
@@ -90,6 +93,9 @@ sealed class MainForm : Form
         view3D.Click += (_, _) => Ui.Try(this, () => Ui.Open(SamacSysClient.View3DPage((SamacSysPart)Selected!)));
         page.Click += (_, _) => Ui.Try(this, () => Ui.Open(((FoundPart)Selected!).Page));
         folder.Click += (_, _) => Ui.Try(this, () => { Directory.CreateDirectory(store.Root); Ui.Open(store.Root); });
+        remove.Click += async (_, _) => await Run(RemoveSelected);
+        stored.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Delete && remove.Enabled) await Run(RemoveSelected); else if (e.KeyData == (Keys.Control | Keys.A)) foreach (ListViewItem i in stored.Items) i.Selected = true; };
+        import.Click += async (_, _) => await Run(ImportOld);
         DragEnter += (_, e) => e.Effect = Dropped(e) != null ? DragDropEffects.Copy : DragDropEffects.None;
         DragDrop += async (_, e) => { if (Dropped(e) is { } file) await Run(() => Import(file)); };
         Shown += async (_, _) =>
@@ -144,7 +150,8 @@ sealed class MainForm : Form
     {
         var found = Selected as FoundPart; var part = Selected as StoredPart;
         source.Enabled = search.Enabled = openFile.Enabled = options.Enabled = !busy;
-        place.Enabled = !busy && (found is { HasModels: true } || part is { Symbol: not "" });
+        place.Enabled = !busy && (found is { HasModels: true } || part is { Symbol: not "" } && stored.SelectedItems.Count == 1);
+        remove.Enabled = !busy && part != null; import.Enabled = !busy;
         save.Enabled = !busy && found is { HasModels: true };
         step.Enabled = !busy && found is { Has3D: true };
         view3D.Enabled = found is SamacSysPart { Has3D: true };
@@ -153,7 +160,7 @@ sealed class MainForm : Form
         var site = showsSite && tabs.SelectedIndex == 0;
         save.Visible = step.Visible = view3D.Visible = page.Visible = tabs.SelectedIndex == 0 && !site;
         place.Visible = !site;
-        folder.Visible = tabs.SelectedIndex == 1;
+        folder.Visible = remove.Visible = import.Visible = tabs.SelectedIndex == 1;
         // The site needs the room, and there is nothing to preview.
         middle.ColumnStyles[1].Width = site ? 0 : 32;
     }
@@ -303,6 +310,32 @@ sealed class MainForm : Form
         Say($"Bấm vào schematic để đặt {part.Name}. Phím Space xoay, Esc kết thúc.");
     }
 
+    async Task RemoveSelected()
+    {
+        var parts = stored.SelectedItems.Cast<ListViewItem>().Select(i => (StoredPart)i.Tag).ToList();
+        var names = parts.Select(p => p.Symbol != "" ? p.Symbol : p.Footprint).ToList();
+        var shown = names.Count == 1 ? $"“{names[0]}”?" : $"{names.Count} linh kiện:\n" + string.Join("\n", names.Take(10)) + (names.Count > 10 ? $"\n… và {names.Count - 10} linh kiện khác" : "");
+        if (MessageBox.Show(this, $"Xóa khỏi thư viện {shown}\n\nFootprint và mô hình 3D không còn linh kiện nào dùng cũng bị xóa. Linh kiện đã đặt trên bản vẽ vẫn còn, nhưng không cập nhật từ thư viện được nữa.",
+            Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
+        Say("Đang xóa…");
+        await Task.Run(() => store.Remove(parts));
+        FillStored(null);
+        await ShowSelected();
+        Say(names.Count == 1 ? $"Đã xóa {names[0]}." : $"Đã xóa {names.Count} linh kiện.");
+    }
+
+    async Task ImportOld()
+    {
+        using var form = new ImportForm(store);
+        if (form.ShowDialog(this) != DialogResult.OK) return;
+        Say($"Đang nhập {form.Chosen.Count} linh kiện…");
+        var added = await Task.Run(() => store.Import(form.Chosen));
+        FillStored(null);
+        await ShowSelected();
+        var without = added.Where(p => p.Footprint == "").Select(p => p.Symbol).ToList();
+        Say($"Đã nhập {added.Count} linh kiện." + (without.Count == 0 ? "" : $" {without.Count} linh kiện không có footprint trong thư viện cũ: {string.Join(", ", without.Take(5))}{(without.Count > 5 ? "…" : "")}"));
+    }
+
     async Task SaveStep()
     {
         var part = (FoundPart)Selected!;
@@ -336,6 +369,9 @@ sealed class MainForm : Form
         var cancel = (preview = new()).Token;
         switch (Selected)
         {
+            // Reading the library for every row while many are being selected would take long.
+            case StoredPart when stored.SelectedItems.Count > 1:
+                symbol.Show($"Đã chọn {stored.SelectedItems.Count} linh kiện"); footprint.Show(null); model.Show(null); break;
             case StoredPart p: ShowFiles(p); break;
             case SamacSysPart { HasModels: true } p:
                 foreach (var v in new[] { symbol, footprint, model }) v.Show("Đang tải…");

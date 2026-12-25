@@ -62,6 +62,12 @@ public sealed class AltiumRecord
         return this;
     }
 
+    public AltiumRecord Remove(string key)
+    {
+        fields.RemoveAll(f => f.Key.Equals(key, StringComparison.OrdinalIgnoreCase) || f.Key.Equals(Utf8Prefix + key, StringComparison.OrdinalIgnoreCase));
+        return this;
+    }
+
     public AltiumRecord Set(string key, long value) => Set(key, value.ToString(CultureInfo.InvariantCulture));
 
     public int Int(string key) => int.TryParse(this[key], NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0;

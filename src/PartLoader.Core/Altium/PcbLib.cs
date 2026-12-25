@@ -111,13 +111,28 @@ public static class PcbLib
     /// <returns>The new library, and the name each footprint has in it.</returns>
     public static (byte[] File, Dictionary<string, string> Names) Merge(byte[]? library, byte[] addition)
     {
-        var (to, from) = (library == null ? Empty() : CompoundFile.Read(library), CompoundFile.Read(addition));
+        var (file, names) = Merge(library, [(addition, _ => true)]);
+        return (file, names[0]);
+    }
+
+    /// <summary>The same for many libraries at once, and only for the footprints that are wanted from each.</summary>
+    public static (byte[] File, List<Dictionary<string, string>> Names) Merge(byte[]? library, IEnumerable<(byte[] File, Func<string, bool> Wanted)> additions)
+    {
+        var to = library == null ? Empty() : CompoundFile.Read(library);
         var present = new Dictionary<string, Footprint>(StringComparer.OrdinalIgnoreCase);
         foreach (var (_, f) in Footprints(to)) { var drawing = ReadFootprint(f.Streams["Data"]); present[drawing.Name] = drawing; }
+        var names = additions.Select(a => Add(to, present, CompoundFile.Read(a.File), a.Wanted)).ToList();
+        RepairBodies(to);
+        return (CompoundFile.Write(to), names);
+    }
+
+    static Dictionary<string, string> Add(CompoundStorage to, Dictionary<string, Footprint> present, CompoundStorage from, Func<string, bool> wanted)
+    {
         var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (_, f) in Footprints(from))
         {
             var drawing = ReadFootprint(f.Streams["Data"]);
+            if (!wanted(drawing.Name)) continue;
             var same = present.Values.FirstOrDefault(p => (p.Name.Equals(SafeName(drawing.Name), StringComparison.OrdinalIgnoreCase) || p.Name.StartsWith(SafeName(drawing.Name) + "_", StringComparison.OrdinalIgnoreCase))
                 && (p.Has3D || !drawing.Has3D) && Drawing(p).SequenceEqual(Drawing(drawing)));
             if (same != null) { names[drawing.Name] = same.Name; continue; }
@@ -132,9 +147,60 @@ public static class PcbLib
         }
         // Links may use the name that the footprint should have had.
         foreach (var n in names.ToList()) if (!names.ContainsKey(SafeName(n.Key))) names[SafeName(n.Key)] = n.Value;
-        RepairBodies(to);
-        return (CompoundFile.Write(to), names);
+        return names;
     }
+
+    // ---- removing from a library
+
+    /// <summary>The library without these footprints and the 3D models only they used, or null when no footprint would be left.</summary>
+    public static byte[]? Remove(byte[] library, ISet<string> names)
+    {
+        var file = CompoundFile.Read(library);
+        var removed = Footprints(file).Where(f => names.Contains(ReadFootprint(f.Footprint.Streams["Data"]).Name)).ToList();
+        foreach (var (section, _) in removed) file.Storages.Remove(section);
+        if (Footprints(file).Count == 0) return null;
+
+        static string Name(byte[] block) => Encoding.Default.GetString(block, 1, block.Length - 1); // after its length
+        var lib = file.Storages["Library"];
+        var data = lib.Streams["Data"];
+        var count = 4 + BitConverter.ToInt32(data, 0); // as in AddFootprint
+        var listed = Blocks(data.Skip(count + 4).ToArray()).Where(b => !names.Contains(Name(b))).ToList();
+        lib.Streams["Data"] = Binary.Build(w => { w.Write(data, 0, count); w.Write(listed.Count); foreach (var b in listed) w.Block(b); });
+        if (lib.Storages.TryGetValue("ComponentParamsTOC", out var toc) && toc.Streams.TryGetValue("Data", out var list))
+        {
+            var lines = Regex.Matches(Encoding.GetEncoding(28591).GetString(list, 4, list.Length - 4).TrimEnd('\0'), @"[^\r\n]*\r\n").Cast<Match>()
+                .Select(m => Encoding.GetEncoding(28591).GetBytes(m.Value)).Where(l => !names.Contains(AltiumRecord.Parse(l)["Name"] ?? ""));
+            toc.Streams["Data"] = Binary.Build(w => w.Block(lines.SelectMany(l => l).Concat(new byte[] { 0 }).ToArray()));
+        }
+        // Altium lists names that are too long for a storage: a count, then name and storage in turn.
+        if (file.Streams.TryGetValue("SectionKeys", out var keys))
+        {
+            var all = Blocks(keys.Skip(4).ToArray());
+            var kept = Enumerable.Range(0, all.Count / 2).Where(i => !names.Contains(Name(all[2 * i]))).ToList();
+            if (kept.Count == 0) file.Streams.Remove("SectionKeys");
+            else file.Streams["SectionKeys"] = Binary.Build(w => { w.Write(kept.Count); foreach (var i in kept) { w.Block(all[2 * i]); w.Block(all[2 * i + 1]); } });
+        }
+        RemoveModels(file, removed.Select(f => f.Footprint));
+        return CompoundFile.Write(file);
+    }
+
+    /// <summary>Drops the models of the removed footprints that no other footprint uses, and numbers the rest again.</summary>
+    static void RemoveModels(CompoundStorage file, IEnumerable<CompoundStorage> removed)
+    {
+        if (!file.Storages["Library"].Storages.TryGetValue("Models", out var models) || !models.Streams.TryGetValue("Data", out var data)) return;
+        static HashSet<string> Used(IEnumerable<CompoundStorage> footprints) => new(footprints.SelectMany(f =>
+            Regex.Matches(Encoding.Default.GetString(f.Streams["Data"]), @"\|MODELID=([^|\0]*)", RegexOptions.IgnoreCase).Cast<Match>().Select(m => m.Groups[1].Value)), StringComparer.OrdinalIgnoreCase);
+        var unused = Used(removed);
+        unused.ExceptWith(Used(Footprints(file).Select(f => f.Footprint)));
+        var all = Blocks(data).Select((line, i) => (Line: line, Key: i.ToString(CultureInfo.InvariantCulture))).Select(m => (m.Line, m.Key, Step: models.Streams.TryGetValue(m.Key, out var s) ? s : null)).ToList();
+        foreach (var m in all) models.Streams.Remove(m.Key);
+        all.RemoveAll(m => unused.Contains(AltiumRecord.Parse(m.Line)["ID"] ?? ""));
+        for (var i = 0; i < all.Count; i++) if (all[i].Step is { } step) models.Streams[i.ToString(CultureInfo.InvariantCulture)] = step;
+        models.Streams["Header"] = BitConverter.GetBytes(all.Count);
+        models.Streams["Data"] = Binary.Build(w => { foreach (var m in all) w.Block(m.Line); });
+    }
+
+    // ---- repairing
 
     /// <summary>
     /// The library with its 3D bodies put right, or null when there is nothing to do. Up to version 1.3.0 a body could name

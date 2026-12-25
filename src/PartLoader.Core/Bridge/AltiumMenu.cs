@@ -32,6 +32,10 @@ public sealed class AltiumMenu(string altiumData, Func<bool> altiumRunning)
 
     public bool IsInstalled(string project) => Files.Count > 0 && Files.All(f => File.Exists(f) && Raw.GetString(File.ReadAllBytes(f)).Contains($"ProjectName={project}|"));
 
+    /// <summary>Folders of all script projects that have a button in the menus. Other loaders are found by theirs.</summary>
+    public List<string> ScriptFolders => Files.Where(File.Exists).SelectMany(f => Regex.Matches(Encoding.Default.GetString(File.ReadAllBytes(f)), @"ProjectName=([A-Za-z]:\\[^|'""\r\n]*)\\[^\\|'""\r\n]+\.PrjScr", RegexOptions.IgnoreCase).Cast<Match>().Select(m => m.Groups[1].Value))
+        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     public void Install(string project, string image)
     {
         if (Files.Count == 0) throw new PartException("Không tìm thấy Altium Designer. Hãy mở Altium một lần, đóng lại rồi thử lại.");

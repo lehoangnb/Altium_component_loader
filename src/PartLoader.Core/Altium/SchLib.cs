@@ -64,6 +64,51 @@ public static class SchLib
         file.Storages[section] = symbol;
     }
 
+    /// <summary>Takes numbered entries such as LibRef0, LibRef1... out of a list and closes the gaps.</summary>
+    /// <param name="fields">The fields of an entry. The first one is the symbol's name.</param>
+    /// <returns>How many are left.</returns>
+    static int RemoveEntries(AltiumRecord list, string count, string[] fields, ISet<string> names)
+    {
+        var entries = Enumerable.Range(0, list.Int(count)).Select(i => fields.Select(f => list[f + i]).ToArray()).ToList();
+        for (var i = 0; i < entries.Count; i++) foreach (var f in fields) list.Remove(f + i);
+        entries.RemoveAll(e => names.Contains(e[0] ?? ""));
+        for (var i = 0; i < entries.Count; i++)
+            for (var f = 0; f < fields.Length; f++) if (entries[i][f] is { } value) list.Set(fields[f] + i, value);
+        list.Set(count, entries.Count);
+        return entries.Count;
+    }
+
+    /// <summary>The library without these symbols, or null when none would be left. The others stay the same to the byte.</summary>
+    public static byte[]? Remove(byte[] library, ISet<string> names)
+    {
+        var file = CompoundFile.Read(library);
+        var records = 0;
+        foreach (var s in file.Storages.Where(s => s.Value.Streams.ContainsKey("Data")).ToList())
+        {
+            if (!names.Contains(Single(s.Value.Streams["Data"])["LibReference"] ?? "")) continue;
+            records += Split(s.Value.Streams["Data"]).Count();
+            file.Storages.Remove(s.Key);
+        }
+        if (Symbols(file).Count == 0) return null;
+        var header = Single(file.Streams["FileHeader"]);
+        RemoveEntries(header, "CompCount", ["LibRef", "CompDescr", "PartCount"], names);
+        file.Streams["FileHeader"] = Text(header.Set("Weight", Math.Max(0, header.Int("Weight") - records)));
+        if (file.Streams.TryGetValue("SectionKeys", out var old))
+        {
+            var keys = Single(old);
+            if (RemoveEntries(keys, "KeyCount", ["LibRef", "SectionKey"], names) > 0) file.Streams["SectionKeys"] = Text(keys);
+            else file.Streams.Remove("SectionKeys");
+        }
+        return CompoundFile.Write(file);
+    }
+
+    /// <summary>Every footprint link of every symbol, with the library file it names. A symbol can have several.</summary>
+    public static List<(string Symbol, string Footprint, string Library)> Links(byte[] file) =>
+        Symbols(CompoundFile.Read(file)).SelectMany(s => Split(s.Symbol.Streams["Data"]).Where(r => !r.Binary).Select(r => AltiumRecord.Parse(r.Data))
+            .Where(IsFootprintLink).Select(r => (s.Name, r["ModelName"] ?? "", r["ModelDatafile0"] ?? ""))).ToList();
+
+    static bool IsFootprintLink(AltiumRecord r) => r["RECORD"] == Model && "PCBLIB".Equals(r["ModelType"], StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The name itself, or else the first of name_2, name_3... that is not taken.</summary>
     internal static string Unique(string name, Func<string, bool> taken, int longest = int.MaxValue)
     {
@@ -201,19 +246,33 @@ public static class SchLib
     /// <summary>
     /// Adds all symbols of one library to another, leaving what is there as it is. On the way, footprint links, which
     /// carry a path from the supplier's computer, are pointed at the given library, and designators get the "?" without
-    /// which Altium does not number them.
+    /// which Altium does not number them. A link to a footprint that did not come along keeps its path.
     /// </summary>
     /// <param name="library">The library to add to, or null to start one.</param>
-    /// <param name="footprints">New names of footprints that had to be renamed.</param>
+    /// <param name="footprints">The names that the footprints of the added library have in the given one.</param>
     /// <returns>The new library, and the name each added symbol has in it.</returns>
     public static (byte[] File, Dictionary<string, string> Names) Merge(byte[]? library, byte[] addition, string? footprintLibrary, IReadOnlyDictionary<string, string> footprints)
     {
-        var (to, from) = (library == null ? Empty() : CompoundFile.Read(library), CompoundFile.Read(addition));
+        var (file, names) = Merge(library, [(addition, _ => true, footprints)], footprintLibrary);
+        return (file, names[0]);
+    }
+
+    /// <summary>The same for many libraries at once, and only for the symbols that are wanted from each.</summary>
+    public static (byte[] File, List<Dictionary<string, string>> Names) Merge(byte[]? library, IEnumerable<(byte[] File, Func<string, bool> Wanted, IReadOnlyDictionary<string, string> Footprints)> additions, string? footprintLibrary)
+    {
+        var to = library == null ? Empty() : CompoundFile.Read(library);
         var taken = new HashSet<string>(Symbols(to).Select(s => s.Name), StringComparer.OrdinalIgnoreCase);
+        var names = additions.Select(a => Add(to, taken, CompoundFile.Read(a.File), a.Wanted, footprintLibrary, a.Footprints)).ToList();
+        return (CompoundFile.Write(to), names);
+    }
+
+    static Dictionary<string, string> Add(CompoundStorage to, HashSet<string> taken, CompoundStorage from, Func<string, bool> wanted, string? footprintLibrary, IReadOnlyDictionary<string, string> footprints)
+    {
         var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var fonts = MergeFonts(to, from);
         foreach (var (name, symbol) in Symbols(from))
         {
+            if (!wanted(name)) continue;
             var newName = names[name] = Unique(name, taken.Contains);
             taken.Add(newName);
             symbol.Streams["Data"] = Join(Split(symbol.Streams["Data"]).Select(r =>
@@ -231,9 +290,9 @@ public static class SchLib
                         break;
                     case Designator when record["Text"] is { Length: > 0 } text && char.IsLetter(text[text.Length - 1]):
                         Change("Text", text + "?"); break;
-                    case Model when footprintLibrary != null && "PCBLIB".Equals(record["ModelType"], StringComparison.OrdinalIgnoreCase):
+                    case Model when footprintLibrary != null && IsFootprintLink(record) && record["ModelName"] is { } model && footprints.TryGetValue(model, out var renamed):
                         for (var i = 0; i < Math.Max(1, record.Int("DatafileCount")); i++) Change("ModelDatafile" + i, footprintLibrary);
-                        if (record["ModelName"] is { } model && footprints.TryGetValue(model, out var renamed) && renamed != model)
+                        if (renamed != model)
                         {
                             Change("ModelName", renamed); Change("ModelDatafileEntity0", renamed);
                         }
@@ -243,7 +302,7 @@ public static class SchLib
             }));
             AddSymbol(to, newName, symbol);
         }
-        return (CompoundFile.Write(to), names);
+        return names;
     }
 
     static List<(string Name, CompoundStorage Symbol)> Symbols(CompoundStorage file) =>

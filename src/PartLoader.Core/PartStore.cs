@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 using PartLoader.Core.Altium;
+using PartLoader.Core.Sources;
 
 namespace PartLoader.Core;
 
@@ -22,7 +23,8 @@ public sealed class StoredPart
 
 /// <summary>
 /// The user's parts: one PartLoader.SchLib and one PartLoader.PcbLib for all of them. PartLoader.json only adds where a
-/// part came from; the libraries decide what exists, because the user edits them in Altium. Parts are only ever added.
+/// part came from; the libraries decide what exists, because the user edits them in Altium. Parts that are not being added
+/// or removed are never touched.
 /// </summary>
 public sealed class PartStore(string root)
 {
@@ -56,8 +58,7 @@ public sealed class PartStore(string root)
     /// <summary>Adds the part, or returns the one in the library when this very download was added before.</summary>
     public StoredPart Save(PartFiles files)
     {
-        if (!IsUsablePath(Root)) throw new PartException("Thư mục thư viện không được có dấu tiếng Việt hoặc ký tự đặc biệt: " + Root);
-        Directory.CreateDirectory(Root);
+        Prepare();
         if (Find(files) is { } old && old.ContentId == files.ContentId) return old;
 
         // The footprints come first, so that a symbol is never without the footprint it names.
@@ -76,8 +77,78 @@ public sealed class PartStore(string root)
             Name = files.Name, Manufacturer = files.Manufacturer, Description = files.Description, Source = files.Source,
             Symbol = symbol, Footprint = footprint, ContentId = files.ContentId, Added = DateTime.UtcNow,
         };
-        Replace(IndexPath, new UTF8Encoding(false).GetBytes(new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(ReadIndex().Append(part))));
+        WriteIndex(ReadIndex().Append(part));
         return part;
+    }
+
+    /// <summary>
+    /// Adds parts from the libraries of older loaders, which stay as they are. One whose name is taken gets a new name.
+    /// All go in at once, because the library is written anew for every change.
+    /// </summary>
+    public List<StoredPart> Import(IReadOnlyCollection<OldPart> parts)
+    {
+        if (parts.Count == 0) return [];
+        Prepare();
+        var files = parts.GroupBy(p => (p.SchLib, p.PcbLib)).Select(g =>
+        {
+            var symbols = new HashSet<string>(g.Select(p => p.Name), StringComparer.OrdinalIgnoreCase);
+            var sch = File.ReadAllBytes(g.Key.SchLib);
+            var wanted = new HashSet<string>(SchLib.Links(sch).Where(l => symbols.Contains(l.Symbol)).Select(l => PcbLib.SafeName(l.Footprint)), StringComparer.OrdinalIgnoreCase);
+            return (Parts: g.ToList(), Symbols: symbols, Sch: sch, Footprints: wanted, Pcb: g.Key.PcbLib is { } f ? File.ReadAllBytes(f) : null);
+        }).OrderBy(f => f.Pcb == null).ToList(); // those with footprints first, so that their names below have the same positions
+
+        List<Dictionary<string, string>> footprints = [], names = [];
+        if (files[0].Pcb != null)
+            Update(PcbLibPath, now => { (var file, footprints) = PcbLib.Merge(now, files.Where(f => f.Pcb != null).Select(f => (f.Pcb!, new Func<string, bool>(n => f.Footprints.Contains(PcbLib.SafeName(n)))))); return file; });
+        while (footprints.Count < files.Count) footprints.Add([]);
+        Update(SchLibPath, now => { (var file, names) = SchLib.Merge(now, files.Select((f, i) => (f.Sch, new Func<string, bool>(f.Symbols.Contains), (IReadOnlyDictionary<string, string>)footprints[i])), PcbLibPath); return file; });
+
+        var added = files.SelectMany((f, i) => f.Parts.Select(p => new StoredPart
+        {
+            Name = p.Name, Manufacturer = p.Manufacturer, Description = p.Description, Source = p.Source, Added = DateTime.UtcNow,
+            Symbol = names[i][p.Name], Footprint = footprints[i].TryGetValue(p.Footprint, out var footprint) ? footprint : "",
+        })).ToList();
+        WriteIndex(ReadIndex().Concat(added));
+        return added;
+    }
+
+    /// <summary>Removes the parts, with the footprints and 3D models that no other part uses.</summary>
+    public void Remove(IReadOnlyCollection<StoredPart> parts)
+    {
+        var symbols = new HashSet<string>(parts.Select(p => p.Symbol).Where(s => s != ""), StringComparer.OrdinalIgnoreCase);
+        bool Goes(StoredPart p) => p.Symbol != "" ? symbols.Contains(p.Symbol) : parts.Any(x => x.Symbol == "" && x.Name == p.Name && x.Footprint == p.Footprint);
+        // Before the first file is changed, so that a library in use does not leave half of the work done.
+        foreach (var file in new[] { SchLibPath, PcbLibPath, IndexPath }.Where(File.Exists))
+            try { using (File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { } }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw NotWritable(file, e); }
+
+        var index = ReadIndex();
+        var links = File.Exists(SchLibPath) ? SchLib.Links(File.ReadAllBytes(SchLibPath)) : [];
+        // A link to some other library says nothing about the footprint of that name in this one.
+        var unused = new HashSet<string>(links.Where(l => symbols.Contains(l.Symbol) && (l.Library == "" || Path.GetFileName(l.Library).Equals(Path.GetFileName(PcbLibPath), StringComparison.OrdinalIgnoreCase))).Select(l => l.Footprint)
+            .Concat(parts.Where(p => p.Symbol == "").Select(p => p.Footprint)), StringComparer.OrdinalIgnoreCase);
+        unused.ExceptWith(links.Where(l => !symbols.Contains(l.Symbol)).Select(l => l.Footprint));
+        unused.ExceptWith(index.Where(p => p.Symbol == "" && !Goes(p)).Select(p => p.Footprint));
+
+        if (symbols.Count > 0 && File.Exists(SchLibPath)) Update(SchLibPath, now => SchLib.Remove(now!, symbols));
+        if (unused.Count > 0 && File.Exists(PcbLibPath)) Update(PcbLibPath, now => PcbLib.Remove(now!, unused));
+        WriteIndex(index.Where(p => !Goes(p)));
+    }
+
+    void Prepare()
+    {
+        if (!IsUsablePath(Root)) throw new PartException("Thư mục thư viện không được có dấu tiếng Việt hoặc ký tự đặc biệt: " + Root);
+        Directory.CreateDirectory(Root);
+    }
+
+    void WriteIndex(IEnumerable<StoredPart> parts) => Replace(IndexPath, new UTF8Encoding(false).GetBytes(new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(parts)));
+
+    /// <summary>A change returns null when no part is left. The file then goes, because Altium itself never saves a library without any part.</summary>
+    static void Update(string file, Func<byte[]?, byte[]?> change)
+    {
+        if (change(File.Exists(file) ? File.ReadAllBytes(file) : null) is { } content) { Replace(file, content); return; }
+        try { File.Copy(file, file + ".bak", true); File.Delete(file); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw NotWritable(file, e); }
     }
 
     static Dictionary<string, string> Update(string file, Func<byte[]?, (byte[], Dictionary<string, string>)> change)
@@ -96,12 +167,11 @@ public sealed class PartStore(string root)
             File.WriteAllBytes(work, content);
             if (File.Exists(file)) File.Replace(work, file, file + ".bak"); else File.Move(work, file);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            throw new PartException($"Không ghi được {file}.\nNếu thư viện này đang mở trong Altium, hãy lưu và đóng nó rồi thử lại.", e);
-        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw NotWritable(file, e); }
         finally { if (File.Exists(work)) File.Delete(work); }
     }
+
+    static PartException NotWritable(string file, Exception e) => new($"Không ghi được {file}.\nNếu thư viện này đang mở trong Altium, hãy lưu và đóng nó rồi thử lại.", e);
 
     List<StoredPart> ReadIndex()
     {

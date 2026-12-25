@@ -21,6 +21,8 @@ Cần Windows 10 trở lên 64-bit (đã có sẵn .NET Framework 4.8). Trang Sn
 | Lấy từ SnapEDA | Nhập mã, chọn nguồn **SnapEDA**, Enter, chọn linh kiện và bấm tải định dạng **Altium** ngay trong tab **Kết quả tìm kiếm**. PartLoader tự đưa vào thư viện và đặt vào schematic (bỏ chọn ở đầu trang nếu chỉ muốn lưu) |
 | Dùng file đã tải | **Mở file tải về…** hoặc kéo thả `.zip`, `.IntLib`, `.SchLib`, `.PcbLib`, `.epw` vào cửa sổ |
 | Đặt lại linh kiện cũ | Tab **Thư viện của tôi**, bấm đúp vào linh kiện |
+| Xóa linh kiện | Tab **Thư viện của tôi**, chọn một hoặc nhiều dòng (Ctrl, Shift, Ctrl+A), bấm **Xóa…** hoặc phím Delete |
+| Nhập từ loader cũ | Tab **Thư viện của tôi**, bấm **Nhập thư viện cũ…**, đánh dấu linh kiện cần lấy, bấm **Nhập** |
 
 Nguồn mặc định mỗi lần mở là SamacSys. Khi SamacSys không có linh kiện hoặc chưa có symbol, PartLoader tự tìm đúng mã đó trên EasyEDA; EasyEDA cũng không có thì mở trang SnapEDA.
 
@@ -40,11 +42,22 @@ Mọi linh kiện nằm trong một cặp file ở thư mục thư viện (mặc
 
 - `PartLoader.SchLib` và `PartLoader.PcbLib`: thư viện để dùng trong Altium. Có thể thêm vào **Installed Libraries** như thư viện thường.
 - `PartLoader.json`: hãng, mô tả và nguồn của từng linh kiện. Mất file này thì thư viện vẫn dùng được.
-- `.bak`: bản ngay trước lần thêm gần nhất.
+- `.bak`: bản ngay trước lần thêm hoặc xóa gần nhất.
 
-PartLoader chỉ thêm, không sửa hay xóa linh kiện đã có, nên bạn có thể sửa thư viện trong Altium. Khi tải một mã đã có nhưng nội dung khác, PartLoader hỏi bạn dùng bản cũ hay thêm thành `<mã>_2`. Các linh kiện có footprint giống hệt nhau dùng chung một footprint.
+PartLoader không đụng tới linh kiện nào ngoài linh kiện đang được thêm hay xóa, nên bạn có thể sửa thư viện trong Altium. Khi tải một mã đã có nhưng nội dung khác, PartLoader hỏi bạn dùng bản cũ hay thêm thành `<mã>_2`. Các linh kiện có footprint giống hệt nhau dùng chung một footprint.
 
-Nếu đang sửa thư viện trong Altium, hãy **lưu trước khi tải thêm linh kiện**. Altium tự nạp lại thư viện khi file thay đổi; nếu lưu đè bản đang sửa dở sau đó, linh kiện vừa thêm sẽ mất.
+Nếu đang sửa thư viện trong Altium, hãy **lưu trước khi thêm hoặc xóa linh kiện**. Altium tự nạp lại thư viện khi file thay đổi; nếu lưu đè bản đang sửa dở sau đó, linh kiện vừa thêm sẽ mất và linh kiện vừa xóa sẽ trở lại.
+
+**Xóa** bỏ symbol, cùng footprint và mô hình 3D mà không linh kiện nào khác dùng. Linh kiện đã đặt trên schematic và PCB vẫn còn, nhưng không cập nhật từ thư viện được nữa. Khi xóa linh kiện cuối cùng, file thư viện cũng được xóa, chỉ còn bản `.bak`.
+
+### Nhập từ loader cũ
+
+PartLoader tự tìm thư viện của **SamacSys Altium Library Loader** (`SamacSys.SchLib`) và **SnapEDA Altium Plugin** qua nút của chúng trong menu Altium và các thư mục cài mặc định. Thư viện ở chỗ khác thì bấm **Chọn thư mục…**; các thư mục con cũng được đọc, trừ `History`, `Temp`, `Backup…`.
+
+- Thư viện cũ chỉ được đọc, không bị sửa.
+- Linh kiện trùng tên với linh kiện đã có hiện màu xám và không được đánh dấu sẵn. Nếu vẫn chọn, nó được thêm thành `<mã>_2`. Khi nhiều file cũ có cùng một mã, bản trong file mới nhất được đánh dấu.
+- Symbol dùng footprint nằm ở một thư viện khác vẫn giữ nguyên liên kết tới thư viện đó.
+- Bản vẽ cũ vẫn trỏ tới thư viện cũ, vì vậy đừng xóa thư viện cũ khi còn dùng các bản vẽ đó.
 
 Bản 1.0 lưu mỗi linh kiện một thư mục. Lần chạy đầu tiên, bản 1.1 chép các linh kiện đó vào thư viện chung và giữ nguyên thư mục cũ, vì schematic cũ có thể còn trỏ tới.
 
@@ -60,7 +73,7 @@ Lệnh trên chạy kiểm thử rồi tạo `dist\PartLoader` và file zip. C�
 src/PartLoader.Core      toàn bộ xử lý, không có giao diện
   Design.cs              mô hình trung gian: Symbol, Footprint
   Altium/                đọc và ghi SchLib, PcbLib, IntLib (không cần Altium)
-  Sources/               SamacSys, EasyEDA, SnapEDA, file tải về
+  Sources/               SamacSys, EasyEDA, SnapEDA, file tải về, thư viện của loader cũ
   PartStore.cs           thư viện chung trên đĩa
   Bridge/                nút trong menu Altium và lệnh đặt linh kiện
 src/PartLoader.App       giao diện WinForms
@@ -74,6 +87,7 @@ Luồng dữ liệu: nguồn → `PartFiles` (SchLib + PcbLib) → `PartStore` �
 - **SamacSys thêm lệnh vẽ mới**: thanh trạng thái báo "Bỏ qua lệnh vẽ chưa hỗ trợ". Thêm một `case` trong `SamacSysDrawing.Run`.
 - **EasyEDA thêm hình mới**: thanh trạng thái báo "Bỏ qua hình chưa hỗ trợ". Thêm một `case` trong `EasyEdaDrawing`. Đơn vị là 10 mil, trục Y hướng xuống. Vị trí 3D tính từ đường bao vẽ trên footprint và lưới OBJ, vì EasyEDA không cho biết gốc của mô hình. Định dạng này không có tài liệu chính thức; cách gọi máy chủ được tham khảo từ [EasyEDALoader](https://github.com/expired6978/EasyEDALoader) (GPL-3.0), không dùng lại mã nguồn của họ.
 - **Gộp thư viện** (`SchLib.Merge`, `PcbLib.Merge`): chép nguyên phần lưu của từng linh kiện, chỉ sửa danh sách ở đầu file, tên và liên kết. Không đọc ra rồi vẽ lại, vì sẽ mất những gì người dùng đã thêm trong Altium.
+- **Xóa khỏi thư viện** (`SchLib.Remove`, `PcbLib.Remove`): mô hình 3D được gọi theo số thứ tự, nên phải đánh số lại các mô hình còn lại sau khi xóa.
 - **Trang SnapEDA** (`SnapEdaView.cs`): chỉ là trình duyệt và chỗ nhận file. Không thêm code tự bấm hay đọc trang; muốn tự động hoàn toàn thì phải xin API chính thức tại <https://www.snapeda.com/get-api/>.
 - **Altium đọc footprint báo lỗi**: Altium từ chối cả footprint nếu một byte lệch chỗ. Các khối mặc định trong `PcbLib.cs` lấy từ file do Altium 26 lưu; so sánh lại với file mới khi cần.
 - **Altium vẽ khối hộp xám thay cho mô hình 3D**: thân linh kiện không tìm được mô hình của nó. `MODEL.CHECKSUM` trong thân là số không dấu, còn `CHECKSUM` trong danh sách mô hình là số có dấu. Đường bao và độ cao của thân lấy từ chính file STEP (`StepSize.cs`). Khi mở app, `PartStore.Repair` sửa các thân do bản 1.3.0 trở về trước ghi; thân đã được Altium lưu lại thì để nguyên.
