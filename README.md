@@ -2,6 +2,25 @@
 
 Lấy symbol, footprint và mô hình 3D từ **SamacSys (Component Search Engine)**, **EasyEDA (LCSC)** và **SnapEDA**, rồi đặt thẳng vào schematic của Altium Designer.
 
+- Tìm trên ba nguồn trong một cửa sổ. SamacSys và EasyEDA: xem trước rồi đặt bằng một nút; SnapEDA: tải ngay trong app, PartLoader tự đặt.
+- Gom mọi linh kiện vào một cặp `SchLib` + `PcbLib` và tự thêm vào **Installed Libraries**.
+- Nhận file tải về (`.zip`, `.IntLib`, `.SchLib`, `.PcbLib`, `.epw`) và nhập thư viện của loader cũ.
+- Mở từ nút **PartLoader** ngay trong Altium.
+
+**Mục lục**: [Lấy bộ cài](#lấy-bộ-cài) · [Cài đặt](#cài-đặt) · [Sử dụng](#sử-dụng) · [Thiết lập và tài khoản](#thiết-lập-và-tài-khoản) · [Dành cho người bảo trì](#dành-cho-người-bảo-trì)
+
+## Lấy bộ cài
+
+Repo chỉ chứa mã nguồn. Để tạo bộ cài, cần Windows, Git và .NET SDK 9.0.200 trở lên; chạy trong PowerShell:
+
+```powershell
+git clone https://github.com/lehoangnb/Altium_component_loader.git
+cd Altium_component_loader
+.\build.ps1
+```
+
+Bộ cài `PartLoader-Setup-<phiên bản>.exe` và bản `.zip` nằm trong thư mục `dist`.
+
 ## Cài đặt
 
 1. Lưu việc đang làm, đóng Altium, rồi chạy `PartLoader-Setup-<phiên bản>.exe`. Không cần quyền quản trị.
@@ -66,6 +85,12 @@ PartLoader tự tìm thư viện của **SamacSys Altium Library Loader** (`Sama
 - Bản vẽ cũ vẫn trỏ tới thư viện cũ, vì vậy đừng xóa thư viện cũ khi còn dùng các bản vẽ đó.
 
 Bản 1.0 lưu mỗi linh kiện một thư mục. Lần chạy đầu tiên, bản 1.1 chép các linh kiện đó vào thư viện chung và giữ nguyên thư mục cũ, vì schematic cũ có thể còn trỏ tới.
+
+## Thiết lập và tài khoản
+
+- Thiết lập nằm ở `%APPDATA%\PartLoader\settings.json`. Mật khẩu SamacSys được mã hóa theo tài khoản Windows, nên chép file sang máy hay tài khoản khác thì phải nhập lại mật khẩu.
+- Proxy: PartLoader dùng thiết lập của Windows. Muốn dùng proxy riêng thì nhập dạng `máy:cổng` trong **Cài đặt**.
+- Symbol SamacSys được vẽ theo kiểu Altium (khung vàng); có thể tắt trong **Cài đặt**.
 
 ## Dành cho người bảo trì
 
