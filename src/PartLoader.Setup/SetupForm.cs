@@ -52,7 +52,7 @@ sealed class SetupForm : Form
         {
             var path = Installation.CheckFolder(library.Text, "Thư mục thư viện");
             text = Existing(path) is { } parts ? $"Đã có thư viện ở đây{parts}. Bộ cài giữ nguyên và PartLoader dùng tiếp thư viện này."
-                : "Chưa có thư viện ở đây. PartLoader sẽ tạo khi bạn thêm linh kiện đầu tiên.";
+                : "Chưa có thư viện ở đây. Bộ cài sẽ tạo một thư viện trống.";
             if (!path.Equals(oldLibrary, StringComparison.OrdinalIgnoreCase) && Existing(oldLibrary) != null)
                 text += $"\nThư viện đang dùng ở {oldLibrary} vẫn còn nguyên nhưng không được chuyển sang đây.";
         }

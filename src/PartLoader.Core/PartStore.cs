@@ -137,6 +137,14 @@ public sealed class PartStore(string root)
         WriteIndex(index.Where(p => !Goes(p)));
     }
 
+    /// <summary>Makes the library files that are missing, without any part, so that Altium can list them from the start.</summary>
+    public void Create()
+    {
+        Prepare();
+        if (!File.Exists(PcbLibPath)) Replace(PcbLibPath, PcbLib.WriteEmpty());
+        if (!File.Exists(SchLibPath)) Replace(SchLibPath, SchLib.WriteEmpty());
+    }
+
     void Prepare()
     {
         if (!IsUsablePath(Root)) throw new PartException("Thư mục thư viện không được có dấu tiếng Việt hoặc ký tự đặc biệt: " + Root);
@@ -145,13 +153,7 @@ public sealed class PartStore(string root)
 
     void WriteIndex(IEnumerable<StoredPart> parts) => Replace(IndexPath, new UTF8Encoding(false).GetBytes(new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(parts)));
 
-    /// <summary>A change returns null when no part is left. The file then goes, because Altium itself never saves a library without any part.</summary>
-    static void Update(string file, Func<byte[]?, byte[]?> change)
-    {
-        if (change(File.Exists(file) ? File.ReadAllBytes(file) : null) is { } content) { Replace(file, content); return; }
-        try { File.Copy(file, file + ".bak", true); File.Delete(file); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw NotWritable(file, e); }
-    }
+    static void Update(string file, Func<byte[]?, byte[]> change) => Replace(file, change(File.Exists(file) ? File.ReadAllBytes(file) : null));
 
     static Dictionary<string, string> Update(string file, Func<byte[]?, (byte[], Dictionary<string, string>)> change)
     {
@@ -190,12 +192,14 @@ public sealed class PartStore(string root)
     }
 
     /// <summary>
-    /// Version 1.0 kept every part in a folder of its own. Copies those parts into a library that does not exist yet and
+    /// Version 1.0 kept every part in a folder of its own. Copies those parts into a library that has none yet and
     /// leaves the folders alone, because schematics may refer to them. Returns the number of parts.
     /// </summary>
     public int AdoptFolders()
     {
-        if (!Directory.Exists(Root) || File.Exists(IndexPath) || File.Exists(SchLibPath) || File.Exists(PcbLibPath)) return 0;
+        if (!Directory.Exists(Root) || File.Exists(IndexPath)) return 0;
+        if (File.Exists(SchLibPath) && SchLib.Names(File.ReadAllBytes(SchLibPath)).Count > 0) return 0;
+        if (File.Exists(PcbLibPath) && PcbLib.Read(File.ReadAllBytes(PcbLibPath)).Count > 0) return 0;
         var count = 0;
         foreach (var folder in Directory.GetDirectories(Root).Where(d => File.Exists(Path.Combine(d, "part.json"))).OrderBy(Directory.GetCreationTimeUtc))
         {

@@ -31,7 +31,7 @@ Bộ cài `PartLoader-Setup-<phiên bản>.exe` và bản `.zip` nằm trong th�
 2. Chọn nơi cài chương trình và **thư mục chứa thư viện linh kiện**. Cả hai phải có đường dẫn không dấu, ví dụ `D:\PartLoader`.
 3. Mở PartLoader, vào **Cài đặt**, nhập tài khoản SamacSys (nếu dùng nguồn này). Từ lần mở Altium sau, nút **PartLoader** nằm cạnh menu Help và trong menu Tools.
 
-Nếu thư mục đã có thư viện, bộ cài giữ nguyên và PartLoader dùng tiếp thư viện đó. Khi chọn thư mục khác, thư viện cũ vẫn ở chỗ cũ, không được chuyển sang. Để cập nhật, chạy bộ cài mới; các ô đã điền sẵn lựa chọn lần trước.
+Nếu thư mục đã có thư viện, bộ cài giữ nguyên và PartLoader dùng tiếp thư viện đó. Nếu chưa có, bộ cài tạo một thư viện trống để Altium thấy ngay từ lần mở sau. Khi chọn thư mục khác, thư viện cũ vẫn ở chỗ cũ, không được chuyển sang. Để cập nhật, chạy bộ cài mới; các ô đã điền sẵn lựa chọn lần trước.
 
 Để gỡ, dùng danh sách ứng dụng trong Settings của Windows. Thư viện và thiết lập được giữ lại.
 
@@ -71,13 +71,13 @@ Mọi linh kiện nằm trong một cặp file ở thư mục thư viện (mặc
 - `PartLoader.json`: hãng, mô tả và nguồn của từng linh kiện. Mất file này thì thư viện vẫn dùng được.
 - `.bak`: bản ngay trước lần thêm hoặc xóa gần nhất.
 
-Việc thêm vào **Installed Libraries** diễn ra khi cài đặt, khi mở PartLoader và khi thư viện có linh kiện đầu tiên, dù Altium đang mở hay đóng. Nếu bạn gỡ thư viện khỏi danh sách đó, PartLoader sẽ thêm lại; muốn tự quản lý thì bỏ chọn **Tự thêm thư viện linh kiện vào Installed Libraries của Altium** trong Cài đặt. Khi đổi thư mục thư viện hoặc gỡ PartLoader, thư viện cũ vẫn nằm trong danh sách vì bản vẽ cũ có thể còn dùng.
+Việc thêm vào **Installed Libraries** diễn ra khi cài đặt và khi mở PartLoader, dù Altium đang mở hay đóng. File thư viện nào chưa có thì PartLoader tạo sẵn file trống, nên thư viện hiện trong Altium cả khi chưa có linh kiện. Nếu bạn gỡ thư viện khỏi danh sách đó, PartLoader sẽ thêm lại; muốn tự quản lý thì bỏ chọn **Tự thêm thư viện linh kiện vào Installed Libraries của Altium** trong Cài đặt. Khi đổi thư mục thư viện hoặc gỡ PartLoader, thư viện cũ vẫn nằm trong danh sách vì bản vẽ cũ có thể còn dùng.
 
 PartLoader không đụng tới linh kiện nào ngoài linh kiện đang được thêm hay xóa, nên bạn có thể sửa thư viện trong Altium. Khi tải một mã đã có nhưng nội dung khác, PartLoader hỏi bạn dùng bản cũ hay thêm thành `<mã>_2`. Các linh kiện có footprint giống hệt nhau dùng chung một footprint.
 
 Nếu đang sửa thư viện trong Altium, hãy **lưu trước khi thêm hoặc xóa linh kiện**. Altium tự nạp lại thư viện khi file thay đổi; nếu lưu đè bản đang sửa dở sau đó, linh kiện vừa thêm sẽ mất và linh kiện vừa xóa sẽ trở lại.
 
-**Xóa** bỏ symbol, cùng footprint và mô hình 3D mà không linh kiện nào khác dùng. Linh kiện đã đặt trên schematic và PCB vẫn còn, nhưng không cập nhật từ thư viện được nữa. Khi xóa linh kiện cuối cùng, file thư viện cũng được xóa, chỉ còn bản `.bak`.
+**Xóa** bỏ symbol, cùng footprint và mô hình 3D mà không linh kiện nào khác dùng. Linh kiện đã đặt trên schematic và PCB vẫn còn, nhưng không cập nhật từ thư viện được nữa. Khi xóa linh kiện cuối cùng, thư viện trống vẫn còn để Altium không báo thiếu file.
 
 ### Nhập từ loader cũ
 
@@ -130,7 +130,7 @@ Luồng dữ liệu: nguồn → `PartFiles` (SchLib + PcbLib) → `PartStore` �
 - **Altium vẽ khối hộp xám thay cho mô hình 3D**: thân linh kiện không tìm được mô hình của nó. `MODEL.CHECKSUM` trong thân là số không dấu, còn `CHECKSUM` trong danh sách mô hình là số có dấu. Đường bao và độ cao của thân lấy từ chính file STEP (`StepSize.cs`). Khi mở app, `PartStore.Repair` sửa các thân do bản 1.3.0 trở về trước ghi; thân đã được Altium lưu lại thì để nguyên.
 - **Script `altium/PartLoader.pas`**: giữ thật nhỏ. Lỗi không được bắt sẽ làm Altium dừng trong trình gỡ lỗi. `@@APP@@` và `@@JOB@@` được thay khi PartLoader ghi script ra.
 - **Menu**: Altium ghi đè `DXP.RCS` khi đóng, nên chỉ sửa được lúc Altium đã tắt. Bản cũ được giữ ở `DXP.RCS.PartLoader.bak`.
-- **Bộ cài** không được ghi, chuyển hay xóa file nào trong thư mục thư viện; `InstallationTests` kiểm tra điều này. Khi gỡ, chỉ xóa theo tên những file đã cài, vì thư viện có thể nằm cùng thư mục với chương trình. Thử bộ cài mà không đụng tới máy thật: `PartLoader-Setup-<phiên bản>.exe --data <thư mục tạm>`, rồi chọn thư mục cài trong thư mục tạm.
+- **Bộ cài** không được sửa, chuyển hay xóa file nào đã có trong thư mục thư viện, chỉ tạo file thư viện còn thiếu; `InstallationTests` kiểm tra điều này. Khi gỡ, chỉ xóa theo tên những file đã cài, vì thư viện có thể nằm cùng thư mục với chương trình. Thử bộ cài mà không đụng tới máy thật: `PartLoader-Setup-<phiên bản>.exe --data <thư mục tạm>`, rồi chọn thư mục cài trong thư mục tạm.
 - **Installed Libraries** (`AltiumLibraries.cs`): danh sách nằm trong registry, Altium đọc khi mở và ghi đè khi đóng, nên chỉ sửa được lúc Altium đã tắt. Khi Altium đang mở, thủ tục `AddLibraries` trong script thêm các file ghi ở `altium\libraries.txt` rồi chép danh sách sang `added.txt`. Gửi lệnh cho Altium làm cửa sổ Altium hiện lên trước, vì vậy PartLoader chỉ gửi khi `added.txt` chưa khớp.
 - Thử giao diện mà không đụng tới thiết lập thật: `PartLoader.exe --data <thư mục tạm>`.
 - Đặt linh kiện dùng cách gọi `X2.EXE -RScriptingSystem:RunScript(...)`: Altium đang mở sẽ nhận lệnh, không mở thêm bản mới.

@@ -52,7 +52,8 @@ public class InstallationTests : WithFolder
         new Settings { Email = "a@b.c", Password = "secret", Proxy = "host:1", LibraryFolder = At("old"), AltiumStyle = false }.Save(SettingsFile);
         Assert.Equal(At("old"), Installation.Library);
         Installation.Install(App, At(@"new\library") + "\\", Program, false);
-        Assert.Empty(Directory.GetFileSystemEntries(At(@"new\library")));
+        Assert.Equal(["PartLoader.PcbLib", "PartLoader.SchLib"], Directory.GetFileSystemEntries(At(@"new\library")).Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal));
+        Assert.Empty(new PartStore(At(@"new\library")).List());
         var s = Settings.Load(SettingsFile);
         Assert.Equal(("a@b.c", "secret", "host:1", At(@"new\library"), false), (s.Email, s.Password, s.Proxy, s.LibraryFolder, s.AltiumStyle));
     }
@@ -81,17 +82,15 @@ public class InstallationTests : WithFolder
     [Fact]
     public void Script_is_told_which_libraries_to_add()
     {
-        Directory.CreateDirectory(At("library"));
-        File.WriteAllText(At(@"library\PartLoader.SchLib"), "");
         var list = Path.Combine(App, "altium", "libraries.txt");
         Installation.Install(App, At("library"), Program, false);
-        Assert.Equal(At(@"library\PartLoader.SchLib") + "\r\n", File.ReadAllText(list)); // there is no PcbLib yet
+        Assert.Equal(At(@"library\PartLoader.SchLib") + "\r\n" + At(@"library\PartLoader.PcbLib") + "\r\n", File.ReadAllText(list)); // also when the library is new
 
         var bridge = new AltiumBridge(Path.GetDirectoryName(list), Path.Combine(App, "PartLoader.exe"));
-        string[] files = [At(@"library\PartLoader.SchLib")];
+        string[] files = [At(@"library\PartLoader.SchLib"), At(@"library\PartLoader.PcbLib")];
         Assert.False(bridge.HasAdded(files));
         File.Copy(list, Path.Combine(App, "altium", "added.txt")); // as the script does
-        Assert.True(bridge.HasAdded(files)); Assert.False(bridge.HasAdded([.. files, At(@"library\PartLoader.PcbLib")]));
+        Assert.True(bridge.HasAdded(files)); Assert.False(bridge.HasAdded([files[0]]));
         bridge.WriteLibraries([]);
         Assert.Equal("", File.ReadAllText(list));
 

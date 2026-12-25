@@ -26,6 +26,14 @@ public static class SchLib
         return CompoundFile.Write(file);
     }
 
+    /// <summary>A library without any symbol.</summary>
+    public static byte[] WriteEmpty()
+    {
+        var file = Empty();
+        file.Streams["FileHeader"] = Text(Single(file.Streams["FileHeader"]).Set("CompCount", 0));
+        return CompoundFile.Write(file);
+    }
+
     static CompoundStorage Empty()
     {
         var file = new CompoundStorage();
@@ -78,8 +86,8 @@ public static class SchLib
         return entries.Count;
     }
 
-    /// <summary>The library without these symbols, or null when none would be left. The others stay the same to the byte.</summary>
-    public static byte[]? Remove(byte[] library, ISet<string> names)
+    /// <summary>The library without these symbols. The others stay the same to the byte.</summary>
+    public static byte[] Remove(byte[] library, ISet<string> names)
     {
         var file = CompoundFile.Read(library);
         var records = 0;
@@ -89,7 +97,6 @@ public static class SchLib
             records += Split(s.Value.Streams["Data"]).Count();
             file.Storages.Remove(s.Key);
         }
-        if (Symbols(file).Count == 0) return null;
         var header = Single(file.Streams["FileHeader"]);
         RemoveEntries(header, "CompCount", ["LibRef", "CompDescr", "PartCount"], names);
         file.Streams["FileHeader"] = Text(header.Set("Weight", Math.Max(0, header.Int("Weight") - records)));

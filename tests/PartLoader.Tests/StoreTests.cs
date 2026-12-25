@@ -131,8 +131,27 @@ public class StoreTests : WithFolder
     }
 
     [Fact]
-    public void Folders_of_version_1_0_are_copied_once()
+    public void A_new_library_is_empty_and_takes_parts_like_any_other()
     {
+        Store.Create();
+        Assert.Empty(Store.List()); Assert.Empty(Symbols); Assert.Empty(Footprints);
+        Assert.Equal([Store.SchLibPath, Store.PcbLibPath], Store.Libraries);
+        Assert.Contains("|CompCount=0|", System.Text.Encoding.Default.GetString(CompoundFile.Read(File.ReadAllBytes(Store.SchLibPath)).Streams["FileHeader"]).Replace("\0", "|"));
+        Assert.False(Store.Repair());
+        Store.Save(Part("PART1", 1));
+        Assert.Equal(["PART1"], Symbols); Assert.Equal(["FP-PART1"], Footprints);
+
+        // What is there already stays; only the missing file is made.
+        var before = File.ReadAllBytes(Store.SchLibPath);
+        File.Delete(Store.PcbLibPath);
+        Store.Create();
+        Assert.Equal(before, File.ReadAllBytes(Store.SchLibPath)); Assert.Empty(Footprints);
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public void Folders_of_version_1_0_are_copied_once(bool installed)
+    {
+        if (installed) Store.Create(); // the installer comes before the program
         for (var i = 1; i <= 2; i++)
         {
             var (part, dir) = (Part("OLD" + i, i), Directory.CreateDirectory(At("OLD" + i)).FullName);

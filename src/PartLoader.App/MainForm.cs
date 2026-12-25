@@ -148,7 +148,7 @@ sealed class MainForm : Form
 
     string[] LinkedLibraries => settings.AddToAltium && settingsFile == Settings.DefaultFile ? store.Libraries : [];
 
-    /// <summary>Has Altium list the library, once its files exist. Not when trying things out with "--data".</summary>
+    /// <summary>Has Altium list the library. Not when trying things out with "--data".</summary>
     void LinkLibrary()
     {
         if (settingsFile != Settings.DefaultFile) return;
@@ -455,6 +455,7 @@ sealed class MainForm : Form
         var (adopted, repaired) = (0, false);
         Ui.Try(this, () => { adopted = store.AdoptFolders(); FillStored(null); });
         Ui.Try(this, () => repaired = store.Repair());
+        Ui.Try(this, store.Create);
         Ui.Try(this, LinkLibrary);
         return (adopted > 0 ? $"Đã gộp {adopted} linh kiện đã lưu trước đây vào thư viện chung trong {store.Root}. Các thư mục cũ vẫn còn. " : "")
             + (repaired ? "Đã sửa mô hình 3D trong thư viện. Với linh kiện đã đặt lên PCB, hãy dùng Tools > Update From PCB Libraries." : "");

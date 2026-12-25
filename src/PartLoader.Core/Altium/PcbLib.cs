@@ -64,6 +64,9 @@ public static class PcbLib
     }
 
     /// <summary>The embedded library without its one blank footprint.</summary>
+    /// <summary>A library without any footprint.</summary>
+    public static byte[] WriteEmpty() => CompoundFile.Write(Empty());
+
     static CompoundStorage Empty()
     {
         using var s = typeof(PcbLib).Assembly.GetManifestResourceStream("Empty.PcbLib")!;
@@ -152,13 +155,12 @@ public static class PcbLib
 
     // ---- removing from a library
 
-    /// <summary>The library without these footprints and the 3D models only they used, or null when no footprint would be left.</summary>
-    public static byte[]? Remove(byte[] library, ISet<string> names)
+    /// <summary>The library without these footprints and the 3D models only they used.</summary>
+    public static byte[] Remove(byte[] library, ISet<string> names)
     {
         var file = CompoundFile.Read(library);
         var removed = Footprints(file).Where(f => names.Contains(ReadFootprint(f.Footprint.Streams["Data"]).Name)).ToList();
         foreach (var (section, _) in removed) file.Storages.Remove(section);
-        if (Footprints(file).Count == 0) return null;
 
         static string Name(byte[] block) => Encoding.Default.GetString(block, 1, block.Length - 1); // after its length
         var lib = file.Storages["Library"];

@@ -3,8 +3,8 @@ using PartLoader.Core.Bridge;
 namespace PartLoader.Core;
 
 /// <summary>
-/// Puts the program on this computer and takes it off again. The user's library is only ever pointed to: nothing here
-/// writes, moves or deletes a file in it, also when it is in the same folder as the program.
+/// Puts the program on this computer and takes it off again. A library that exists is only pointed to: nothing here
+/// changes, moves or deletes a file of it, also when it is in the same folder as the program. Missing files are made, empty.
 /// </summary>
 public sealed class Installation(string settingsFile, AltiumMenu menu, AltiumLibraries altiumLibraries, Func<bool> appRunning)
 {
@@ -48,12 +48,14 @@ public sealed class Installation(string settingsFile, AltiumMenu menu, AltiumLib
             foreach (var f in files) File.WriteAllBytes(Path.Combine(folder, f.Key), f.Value);
             bridge.WriteScript();
         });
+        var store = new PartStore(library);
+        store.Create();
         var settings = Settings.Load(settingsFile);
         settings.LibraryFolder = library;
         settings.Save(settingsFile);
         if (settings.AddToAltium)
         {
-            var libraries = new PartStore(library).Libraries;
+            var libraries = store.Libraries;
             Write(folder, () => bridge.WriteLibraries(libraries));
             altiumLibraries.Add(libraries); // in an open Altium the program or its button does it later
         }

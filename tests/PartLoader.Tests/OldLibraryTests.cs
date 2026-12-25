@@ -95,7 +95,7 @@ public class OldLibraryTests : WithFolder
         byte[] Entry(string s) => Binary.Build(w => w.Block(Binary.ShortText(s)));
         var file = CompoundFile.Read(PcbLib.Merge(Part("A", 1, "FP1").PcbLib, Part("B", 2, "FP2").PcbLib!).File);
         file.Streams["SectionKeys"] = Binary.Build(w => { w.Write(2); foreach (var s in new[] { "FP1", "S1", "FP2", "S2" }) w.Write(Entry(s)); });
-        var after = CompoundFile.Read(PcbLib.Remove(CompoundFile.Write(file), new HashSet<string> { "FP1" })!);
+        var after = CompoundFile.Read(PcbLib.Remove(CompoundFile.Write(file), new HashSet<string> { "FP1" }));
         Assert.Equal(new byte[] { 1, 0, 0, 0 }.Concat(Entry("FP2")).Concat(Entry("S2")), after.Streams["SectionKeys"]);
     }
 
@@ -112,12 +112,12 @@ public class OldLibraryTests : WithFolder
     }
 
     [Fact]
-    public void Removing_the_last_part_leaves_only_the_backup()
+    public void Removing_the_last_part_leaves_an_empty_library()
     {
         Store.Save(Part("A", 1));
         Store.Remove(Store.List());
         Assert.Empty(Store.List());
-        Assert.False(File.Exists(Store.SchLibPath)); Assert.False(File.Exists(Store.PcbLibPath));
+        Assert.Empty(Symbols); Assert.Empty(Footprints); // Altium would miss the files
         Assert.Equal(["A"], SchLib.Names(File.ReadAllBytes(Store.SchLibPath + ".bak")));
         Assert.Equal("A", Store.Save(Part("A", 1)).Symbol);
     }
@@ -172,7 +172,7 @@ public class OldLibraryTests : WithFolder
         File.Delete(Path.Combine(Old, "X.PcbLib"));
         Store.Import(OldLibrary.Read(Old, Store.Root).Parts);
         Store.Save(Part("Y", 1, "SOT23"));
-        File.WriteAllBytes(Store.SchLibPath, SchLib.Remove(File.ReadAllBytes(Store.SchLibPath), new HashSet<string> { "Y" })!); // in Altium
+        File.WriteAllBytes(Store.SchLibPath, SchLib.Remove(File.ReadAllBytes(Store.SchLibPath), new HashSet<string> { "Y" })); // in Altium
         Store.Remove(Store.List());
         Assert.Equal(["SOT23"], Footprints);
     }
