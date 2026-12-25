@@ -11,7 +11,11 @@ Lấy symbol, footprint và mô hình 3D từ **SamacSys (Component Search Engin
 
 ## Lấy bộ cài
 
-Repo chỉ chứa mã nguồn. Để tạo bộ cài, cần Windows, Git và .NET SDK 9.0.200 trở lên; chạy trong PowerShell:
+Tải `PartLoader-Setup-<phiên bản>.exe` ở trang [Releases](https://github.com/lehoangnb/Altium_component_loader/releases/latest). Bản `.zip` ở cùng trang dành cho người không muốn dùng bộ cài.
+
+Bộ cài chưa có chữ ký số, nên Windows SmartScreen có thể cảnh báo khi chạy. Chỉ chạy file tải từ trang trên.
+
+**Tự tạo bộ cài** từ mã nguồn: cần Windows, Git và .NET SDK 9.0.200 trở lên; chạy trong PowerShell:
 
 ```powershell
 git clone https://github.com/lehoangnb/Altium_component_loader.git
