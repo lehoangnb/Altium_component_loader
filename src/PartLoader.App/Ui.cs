@@ -10,7 +10,20 @@ static class Ui
 {
     public static readonly Font Font = new("Segoe UI", 9f);
 
-    public static Button Button(string text) => new() { Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new(8, 2, 8, 2), Margin = new(3), UseVisualStyleBackColor = true };
+    /// <param name="icon">A character of Segoe MDL2 Assets, the icon font that every Windows from 10 on has.</param>
+    public static Button Button(char icon, string text) => new() { Text = text, Image = Icon(icon), TextImageRelation = TextImageRelation.ImageBeforeText, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new(8, 2, 8, 2), Margin = new(3), UseVisualStyleBackColor = true };
+
+    static Bitmap Icon(char icon)
+    {
+        using var screen = Graphics.FromHwnd(IntPtr.Zero);
+        var size = (int)Math.Round(16 * screen.DpiX / 96); // the window scales its controls, but not their images
+        var image = new Bitmap(size * 5 / 4, size); // with a gap before the text
+        using var g = Graphics.FromImage(image);
+        using var font = new Font("Segoe MDL2 Assets", size, GraphicsUnit.Pixel);
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        g.DrawString(icon.ToString(), font, SystemBrushes.HotTrack, 0, 0, StringFormat.GenericTypographic);
+        return image;
+    }
 
     public static void Warn(IWin32Window owner, string message) => MessageBox.Show(owner, message, "PartLoader", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 

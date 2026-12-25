@@ -14,7 +14,7 @@ sealed class SnapEdaView : UserControl
     readonly string profile;
     readonly WebView2 web = new() { Dock = DockStyle.Fill };
     readonly CheckBox place = new() { Text = "Đặt vào schematic ngay sau khi tải", AutoSize = true, Checked = true, Margin = new(12, 7, 3, 3) };
-    readonly Button back = Ui.Button("◀ Quay lại");
+    readonly Button back = Ui.Button('\uE72B', "Quay lại");
 
     /// <summary>A finished download, in a folder of its own that the receiver deletes.</summary>
     public event Action<string>? Downloaded;

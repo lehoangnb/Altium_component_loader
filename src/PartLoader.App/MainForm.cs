@@ -25,11 +25,11 @@ sealed class MainForm : Form
     readonly TextBox query = new() { Dock = DockStyle.Fill, Margin = new(3, 5, 3, 3) };
     /// <summary>Where to search, in the order of the cases in SearchChosen. Every start begins with SamacSys.</summary>
     readonly ComboBox source = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Width = 110, Margin = new(3, 5, 3, 3), AccessibleName = "Nguồn tìm kiếm" };
-    readonly Button search = Ui.Button("Tìm"), openFile = Ui.Button("Mở file tải về…"), options = Ui.Button("Cài đặt…");
+    readonly Button search = Ui.Button('\uE721', "Tìm"), openFile = Ui.Button('\uE8E5', "Mở file tải về…"), options = Ui.Button('\uE713', "Cài đặt…");
     readonly TabControl tabs = new() { Dock = DockStyle.Fill };
     readonly ListView results = List("Mã linh kiện", "Hãng", "Mô tả", "Có sẵn"), stored = List("Mã linh kiện", "Hãng", "Mô tả", "Nguồn");
     readonly DrawingView symbol = NewView(), footprint = NewView(), model = NewView();
-    readonly Button place = Ui.Button("Đặt vào schematic"), save = Ui.Button("Chỉ lưu"), step = Ui.Button("Tải mô hình 3D…"), view3D = Ui.Button("Xem 3D"), page = Ui.Button("Trang linh kiện"), folder = Ui.Button("Mở thư mục");
+    readonly Button place = Ui.Button('\uE710', "Đặt vào schematic"), save = Ui.Button('\uE74E', "Chỉ lưu"), step = Ui.Button('\uE896', "Tải mô hình 3D…"), view3D = Ui.Button('\uF158', "Xem 3D"), page = Ui.Button('\uE774', "Trang linh kiện"), folder = Ui.Button('\uED25', "Mở thư mục");
     readonly SnapEdaView snapEda;
     // EasyEDA's notice asks for its name and both pages wherever its library is shown, and only clears commercial use inside EasyEDA.
     readonly LinkLabel credit = new()

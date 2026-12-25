@@ -13,7 +13,7 @@ sealed class SettingsForm : Form
     readonly TextBox email = new(), password = new() { UseSystemPasswordChar = true }, library = new(), downloads = new(), proxy = new();
     readonly CheckBox altiumStyle = new() { Text = "Vẽ symbol SamacSys theo kiểu Altium (khung vàng)", AutoSize = true };
     readonly Label menuState = new() { AutoSize = true, Margin = new(3, 8, 3, 3) };
-    readonly Button addMenu = Ui.Button("Thêm nút"), removeMenu = Ui.Button("Gỡ nút");
+    readonly Button addMenu = Ui.Button('\uE710', "Thêm nút"), removeMenu = Ui.Button('\uE74D', "Gỡ nút");
     readonly TableLayoutPanel table = new() { Dock = DockStyle.Fill, ColumnCount = 3, Padding = new(12), AutoSize = true };
 
     public SettingsForm(Settings settings, AltiumBridge bridge)
@@ -25,7 +25,7 @@ sealed class SettingsForm : Form
         table.ColumnStyles.Add(new(SizeType.AutoSize)); table.ColumnStyles.Add(new(SizeType.Percent, 100)); table.ColumnStyles.Add(new(SizeType.AutoSize));
 
         Heading("Tài khoản SamacSys (Component Search Engine)");
-        var check = Ui.Button("Kiểm tra"); var register = Ui.Button("Đăng ký");
+        var check = Ui.Button('\uE73E', "Kiểm tra"); var register = Ui.Button('\uE8FA', "Đăng ký");
         Row("Email", email, register); Row("Mật khẩu", password, check);
         Row("", altiumStyle);
         Heading("Thư mục");
@@ -37,7 +37,7 @@ sealed class SettingsForm : Form
         menuButtons.Controls.AddRange([addMenu, removeMenu]);
         Row("", menuState, menuButtons);
 
-        var save = Ui.Button("Lưu"); var cancel = Ui.Button("Hủy"); cancel.DialogResult = DialogResult.Cancel;
+        var save = Ui.Button('\uE74E', "Lưu"); var cancel = Ui.Button('\uE711', "Hủy"); cancel.DialogResult = DialogResult.Cancel;
         var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new(8) };
         bottom.Controls.AddRange([cancel, save]);
         Controls.Add(table); Controls.Add(bottom);
@@ -83,7 +83,7 @@ sealed class SettingsForm : Form
 
     Button Browse(TextBox box)
     {
-        var b = Ui.Button("Chọn…");
+        var b = Ui.Button('\uED25', "Chọn…");
         b.Click += (_, _) =>
         {
             using var d = new FolderBrowserDialog { SelectedPath = box.Text };
